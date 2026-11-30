@@ -139,7 +139,7 @@ def render():
                  ("1.0 × Sales/TA", 1.0 * r["z_sales"])]
         parts = [(n, v if np.isfinite(v) else 0.0) for n, v in parts]
         st.plotly_chart(charts.contribution_chart(
-            parts, "Altman Z", thresholds=[(1.81, "distress < 1.81", "#d03b3b"), (2.99, "safe > 2.99", "#006300")],
+            parts, "Altman Z", thresholds=[(1.81, "distress < 1.81", charts.BAD_TEXT), (2.99, "safe > 2.99", charts.GOOD_TEXT)],
             title="Altman Z-score, built up from its five ratios",
             subtitle="Working capital, retained earnings, EBIT, market value of equity / liabilities, and sales"),
             width="stretch")

@@ -6,18 +6,25 @@ import pandas as pd
 import streamlit as st
 
 from core import engine
-from core.charts import SIGNAL, SIGNAL_ICON, money
+from core.charts import SIGNAL_ICON, money
 
 AUTHOR = "Callum Whitehouse"
 COURSE = "ACCT 3343 · Financial Accounting Analysis"
 
+THEME_VARS = {
+    "light": "--ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --line:#e1e0d9; --card:#fcfcfb; --chip:#f0efec;"
+             "--accent:#2a78d6; --take-bg:#f5f8fd; --warn-bg:#fdf6f2;",
+    "dark": "--ink:#f0efec; --ink2:#c3c2b7; --muted:#898781; --line:#2f2f2c; --card:#1a1a19; --chip:#262624;"
+            "--accent:#5598e7; --take-bg:#14202f; --warn-bg:#2a1c15;",
+}
+
 CSS = """
 <style>
-:root { --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --line:#e1e0d9; }
+:root { __VARS__ }
 .block-container { padding-top: 3.2rem; padding-bottom: 3rem; max-width: 1280px; }
 h1 { font-weight: 750 !important; letter-spacing: -0.02em; }
 h2, h3 { letter-spacing: -0.01em; }
-div[data-testid="stMetric"] { background: #fcfcfb; }
+div[data-testid="stMetric"] { background: var(--card); }
 div[data-testid="stMetricLabel"] p { color: var(--ink2); font-size: 0.82rem; }
 .byline { color: var(--ink2); font-size: 0.9rem; margin-bottom: -0.6rem; }
 .lede { color: var(--ink2); font-size: 1.02rem; line-height: 1.55; max-width: 980px; }
@@ -26,14 +33,15 @@ div[data-testid="stMetricLabel"] p { color: var(--ink2); font-size: 0.82rem; }
 .badge.BUY { background:#0ca30c; } .badge.SELL { background:#d03b3b; }
 .badge.AVOID { background:#ec835a; } .badge.HOLD { background:#898781; }
 .chip { display:inline-block; padding: 1px 8px; margin: 2px 4px 2px 0; border-radius: 6px; font-size: 0.8rem;
-        background:#f0efec; color: var(--ink2); }
-.takeaway { border-left: 3px solid #2a78d6; padding: 6px 12px; background: #f5f8fd; color: var(--ink);
+        background: var(--chip); color: var(--ink2); }
+.takeaway { border-left: 3px solid var(--accent); padding: 6px 12px; background: var(--take-bg); color: var(--ink);
             border-radius: 0 6px 6px 0; margin: 0.2rem 0 1.2rem 0; font-size: 0.95rem; }
-.warnbox { border-left: 3px solid #ec835a; padding: 6px 12px; background: #fdf6f2; color: var(--ink);
+.warnbox { border-left: 3px solid #ec835a; padding: 6px 12px; background: var(--warn-bg); color: var(--ink);
            border-radius: 0 6px 6px 0; margin: 0.2rem 0 1rem 0; font-size: 0.92rem; }
 .clock { display:flex; gap: 10px; align-items: stretch; margin: 6px 0 14px 0; flex-wrap: wrap; }
-.clock .step { flex: 1; min-width: 130px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background:#fcfcfb; }
-.clock .step b { display:block; font-size: 0.78rem; letter-spacing: .06em; color: #2a78d6; }
+.clock .step { flex: 1; min-width: 130px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
+               background: var(--card); color: var(--ink); }
+.clock .step b { display:block; font-size: 0.78rem; letter-spacing: .06em; color: var(--accent); }
 .clock .arrow { align-self: center; color: var(--muted); font-size: 1.3rem; }
 .small { color: var(--ink2); font-size: 0.85rem; }
 section[data-testid="stSidebar"] .stExpander summary p { font-weight: 600; }
@@ -41,8 +49,16 @@ section[data-testid="stSidebar"] .stExpander summary p { font-weight: 600; }
 """
 
 
-def style():
-    st.markdown(CSS, unsafe_allow_html=True)
+def theme_kind():
+    """The viewer's active theme ('light' or 'dark'), following Streamlit's settings menu."""
+    try:
+        return "dark" if st.context.theme.type == "dark" else "light"
+    except Exception:
+        return "light"
+
+
+def style(kind="light"):
+    st.markdown(CSS.replace("__VARS__", THEME_VARS[kind]), unsafe_allow_html=True)
 
 
 def badge(sig):

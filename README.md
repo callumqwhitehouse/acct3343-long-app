@@ -16,6 +16,11 @@ backtests the same rules every 1 July from 2015 to 2026.
 | 🧪 Strategy lab | Build a weighted rule from the Class 9 workbook signals and test it, with an in-sample / out-of-sample split |
 | 📚 Methodology | Every formula by chapter, data sources, point-in-time rules, limitations |
 
+## Light and dark mode
+
+The app has matching light and dark themes and follows each viewer's device or browser setting.
+Charts switch palettes too (`core/charts.py`, `LIGHT` / `DARK`).
+
 ## Run locally
 
 ```
