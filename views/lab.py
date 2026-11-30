@@ -65,10 +65,10 @@ def run_rule(settings_key, weights, n):
 
 def render():
     s = common.settings()
-    st.title("🧪 Strategy lab: build your own rule")
-    st.markdown("<div class='lede'>The Class 9 challenge, automated: choose which accounting signals matter and how "
-                "much, and the lab ranks the whole universe on every 1 July, buys the top names and tests them "
-                "against the S&P 500. Universe = the sidebar's size and sector settings.</div>", unsafe_allow_html=True)
+    ui.page_header("🧪 Strategy lab: build your own rule",
+                   "The Class 9 challenge, automated. Choose which accounting signals matter and how much; the lab "
+                   "ranks every firm on each 1 July, buys the top names and tests them against the market.",
+                   tip="drag a weight to +2 or −2 and see whether your rule still works in the later, out-of-sample years.")
     ui.takeaway("Make a rule another investor could reproduce: <i>“We buy the cheapest firms on EBIT/TEV that also "
                 "have strong financial health (F_SCORE) and high gross profitability.”</i> That is the starting rule below. Then ask whether it would work again.")
 
@@ -99,16 +99,16 @@ def render():
     with kpi:
         c = st.columns(4)
         u = backtest.stats(monthly["Universe (equal-weight)"], monthly["rf"], monthly["S&P 500"])["CAGR"]
-        c[0].metric("Your rule CAGR", ui.pct(stt.loc["CAGR", "Strategy"]),
-                    f"{(stt.loc['CAGR', 'Strategy'] - u) * 100:+.1f} pts vs equal-weight universe",
+        c[0].metric("Your rule CAGR", help=ui.GLOSSARY["CAGR"], value=ui.pct(stt.loc["CAGR", "Strategy"]),
+                    delta=f"{(stt.loc['CAGR', 'Strategy'] - u) * 100:+.1f} pts vs equal-weight universe",
                     border=True)
-        c[1].metric("Sharpe", ui.num(stt.loc["Sharpe", "Strategy"]),
-                    f"{stt.loc['Sharpe', 'Strategy'] - stt.loc['Sharpe', 'S&P 500']:+.2f} vs S&P", border=True)
-        c[2].metric("Max drawdown", ui.pct(stt.loc["Max drawdown", "Strategy"]), border=True)
+        c[1].metric("Sharpe", help=ui.GLOSSARY["Sharpe"], value=ui.num(stt.loc["Sharpe", "Strategy"]),
+                    delta=f"{stt.loc['Sharpe', 'Strategy'] - stt.loc['Sharpe', 'S&P 500']:+.2f} vs S&P", border=True)
+        c[2].metric("Max drawdown", help=ui.GLOSSARY["Max drawdown"], value=ui.pct(stt.loc["Max drawdown", "Strategy"]), border=True)
         beat = (yearly["Strategy"] > yearly["S&P 500"]).sum()
         c[3].metric("Years beating S&P", f"{beat} of {len(yearly)}", border=True)
     with right:
-        st.plotly_chart(charts.growth_chart(monthly, ["Strategy", "Universe (equal-weight)", "S&P 500"],
+        ui.chart(charts.growth_chart(monthly, ["Strategy", "Universe (equal-weight)", "S&P 500"],
                                             title="Your rule vs the market",
                                             subtitle="Top-ranked stocks bought every 1 July, equal-weighted, held 12 months"),
                         width="stretch")
@@ -137,7 +137,7 @@ def render():
 
     a, b = st.columns(2)
     with a:
-        st.plotly_chart(charts.yearly_bars(yearly, ["Strategy", "S&P 500"]), width="stretch")
+        ui.chart(charts.yearly_bars(yearly, ["Strategy", "S&P 500"]), width="stretch")
     with b:
         cur = picks.get("current")
         if cur is not None:

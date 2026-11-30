@@ -64,16 +64,17 @@ def _step_table(cur):
 def render():
     s = common.settings()
     cur = common.current()
-    st.title("🔎 Screener")
-    st.markdown("<div class='lede'>The course process applied step by step: remove likely manipulators and distressed "
-                "firms, keep the cheapest, then keep the highest quality. Expensive firms with several red flags "
-                "become SELL candidates.</div>", unsafe_allow_html=True)
+    ui.page_header("🔎 Screener",
+                   "The course process step by step: remove likely manipulators and distressed firms, keep the "
+                   "cheapest, then keep the highest quality. Expensive firms with several red flags become SELLs.",
+                   tip="use <b>All results</b> to search for a company, sort any column, or download the list.")
+    ui.screen_line(s)
 
     t1, t2, t3, t4 = st.tabs(["Step by step", "All results", "Compare signals", "Red flags"])
     with t1:
         a, b = st.columns([1, 1.15])
         with a:
-            st.plotly_chart(charts.funnel_chart(engine.funnel(cur, s)), width="stretch")
+            ui.chart(charts.funnel_chart(engine.funnel(cur, s)), width="stretch")
         with b:
             st.markdown("##### What each test removes")
             st.dataframe(_step_table(cur), hide_index=True, width="stretch",
@@ -83,7 +84,7 @@ def render():
                     "'avoid permanent loss of capital' stage; steps 3 and 4 are 'find cheap, high-quality firms'.")
         av = cur[cur["signal"] == "AVOID"].sort_values("cheap_pct", ascending=False).head(10)
         if len(av):
-            st.markdown("##### 🟠 Value traps the screen avoided")
+            st.markdown("##### ◆ Value traps the screen avoided (AVOID)")
             st.caption("Cheap on price, but failed the manipulation or distress tests.")
             reasons = []
             for _, r in av.iterrows():
@@ -141,7 +142,7 @@ def render():
 
     with t3:
         mkey = st.selectbox("Measure", list(METRICS), format_func=lambda k: METRICS[k][0])
-        st.plotly_chart(_signal_box(cur, mkey), width="stretch")
+        ui.chart(_signal_box(cur, mkey), width="stretch")
         med = cur.groupby("signal")[mkey].median()
         parts = [f"{k} median {format(med[k], METRICS[mkey][1])}" for k in ["BUY", "SELL", "AVOID", "HOLD"] if k in med]
         ui.takeaway(" · ".join(parts) + ". If the screen works as designed, BUY and SELL boxes should sit apart on "
@@ -163,6 +164,6 @@ def render():
         fig.update_layout(barmode="group", bargap=0.3)
         fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=charts.INK))
         fig.update_xaxes(showgrid=True, gridcolor=charts.GRID)
-        st.plotly_chart(fig, width="stretch")
+        ui.chart(fig, width="stretch")
         ui.takeaway("SELL candidates must be expensive <i>and</i> carry at least "
                     f"{s.min_red_flags} red flags. BUY candidates should carry few, since they passed the forensic tests.")

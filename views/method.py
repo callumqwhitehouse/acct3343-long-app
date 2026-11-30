@@ -1,3 +1,4 @@
+import pandas as pd
 import streamlit as st
 
 from core import data, ui
@@ -5,9 +6,9 @@ from core import data, ui
 
 def render():
     m = data.meta()
-    st.title("📚 Methodology")
-    st.markdown("<div class='lede'>Every formula the app uses, mapped to the course chapter it comes from, plus how "
-                "the data was built and where the analysis can go wrong.</div>", unsafe_allow_html=True)
+    ui.page_header("📚 Methodology",
+                   "Every formula the app uses, mapped to the course chapter it comes from, plus a plain-language "
+                   "glossary, the data sources and where the analysis can go wrong.")
 
     st.markdown("#### The process")
     st.markdown(
@@ -20,7 +21,13 @@ def render():
         "<div class='arrow'>→</div><div class='step'><b>CH 10</b>Backtest<br><span class='small'>Point-in-time, 1 July</span></div>"
         "</div>", unsafe_allow_html=True)
 
-    t = st.tabs(["Manipulation", "Distress", "Value", "Quality", "Signals", "SELL rule", "Backtest", "Data & limits"])
+    t = st.tabs(["Glossary", "Manipulation", "Distress", "Value", "Quality", "Signals", "SELL rule", "Backtest", "Data & limits"])
+    with t[0]:
+        st.markdown("Plain-language definitions of the terms used across the app. The same text appears "
+                    "when you hover the ⓘ icon next to a number.")
+        st.dataframe(pd.DataFrame({"Term": list(ui.GLOSSARY), "Meaning": list(ui.GLOSSARY.values())}),
+                     hide_index=True, width="stretch", height=640)
+    t = t[1:]
     with t[0]:
         st.markdown("**Scaled total accruals** — earnings not backed by cash:")
         st.latex(r"STA = \frac{\text{Net income} - \text{Cash flow from operations}}{\text{Total assets}}")

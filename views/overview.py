@@ -5,6 +5,24 @@ import streamlit as st
 from core import charts, data, engine, ui, backtest
 from views import common
 
+G = ui.GLOSSARY
+
+
+def _start_here():
+    """Four plain-language entry points for first-time visitors."""
+    cards = [
+        ("ideas", "⭐", "See today's best ideas", "The top BUY and SELL picks, each with a short written reason."),
+        ("company", "🏢", "Look up one company", "Every test the app runs, explained for a single firm."),
+        ("backtest", "📈", "Would it have worked?", "The same rules applied every July since 2015, vs the market."),
+        ("lab", "🧪", "Build your own rule", "Pick the signals you trust and test them yourself."),
+    ]
+    cols = st.columns(4)
+    for col, (pg, ic, title, text) in zip(cols, cards):
+        with col.container(border=True):
+            st.markdown(f"**{ic} {title}**")
+            st.caption(text)
+            st.page_link(common.page(pg), label="Open →")
+
 
 def render():
     s = common.settings()
@@ -13,77 +31,74 @@ def render():
     monthly, yearly = common.bt()
 
     st.markdown(f"<div class='byline'>{ui.AUTHOR} · {ui.COURSE}</div>", unsafe_allow_html=True)
-    st.title("Quantitative Value Lab")
-    st.markdown(
-        f"<div class='lede'>Finds <b>overvalued stocks to SELL</b> and <b>undervalued, high-quality stocks to BUY</b> "
-        f"among {m['n_firms']:,} U.S.-listed companies by applying the course's financial-statement techniques "
-        f"(accruals, Beneish M-score, Montier C-score, Altman Z, Ohlson O, probability of distress, franchise power, "
-        f"F_SCORE, price-ratio horse race, normalized & composite value, share actions, insider, activist and short "
-        f"signals), then <b>backtests the exact same rules every 1 July since 2015</b>. "
-        f"Fundamentals: SEC EDGAR 10-Ks (fiscal years ending {m['fye_min']:%b %Y}–{m['fye_max']:%b %Y}); "
-        f"prices to {m['asof']:%d %b %Y}.</div>", unsafe_allow_html=True)
-
-    with st.expander("👋 How to use this app (30 seconds)"):
-        st.markdown(
-            "1. **Change the screen in the sidebar.** Each section is one step of the course process. "
-            "Every page re-runs instantly, including the 10-year backtest.\n"
-            "2. **⭐ Top ideas** gives the best BUY and SELL candidates with a written, number-backed thesis.\n"
-            "3. **🔎 Screener** shows what each step removes and lets you sort and download every firm.\n"
-            "4. **🏢 Company deep dive** opens any firm's scorecard, forensic tests, DuPont, history and "
-            "what the screen said about it every July.\n"
-            "5. **📈 Backtest** asks: *would these rules have worked?* — CAGR, Sharpe, Sortino, CAPM alpha, "
-            "drawdowns and the Ch 7 horse race. **🧪 Strategy lab** lets you build and test your own rule.\n\n"
-            "**Signals:** 🟢 BUY = cheap, clean, high quality · 🔴 SELL = expensive with red flags · "
-            "🟠 AVOID = cheap but failed the manipulation/distress tests (value trap) · ⚪ HOLD = no signal.")
+    ui.page_header(
+        "Quantitative Value Lab",
+        f"Finds stocks that look <b>overvalued (SELL)</b> or <b>cheap and high-quality (BUY)</b> among "
+        f"{m['n_firms']:,} U.S. companies using the ACCT 3343 financial-statement tests, then checks whether "
+        f"<b>the same rules would have worked every year since 2015</b>. Data: SEC 10-K filings "
+        f"(fiscal years to {m['fye_max']:%b %Y}) and prices to {m['asof']:%d %b %Y}.",
+        tip="change a setting in the sidebar on the left. Every number, chart and backtest on every page updates.")
+    _start_here()
+    ui.screen_line(s)
 
     counts = cur["signal"].value_counts()
     c = st.columns(5)
-    c[0].metric("Firms screened", f"{len(cur):,}", border=True)
-    c[1].metric("🟢 BUY", int(counts.get("BUY", 0)), border=True)
-    c[2].metric("🔴 SELL", int(counts.get("SELL", 0)), border=True)
-    c[3].metric("🟠 AVOID", int(counts.get("AVOID", 0)), border=True)
-    c[4].metric("⚪ HOLD", int(counts.get("HOLD", 0)), border=True)
+    c[0].metric("Firms screened", f"{len(cur):,}", border=True, help="Companies that pass the size and sector filters.")
+    for i, sig in enumerate(["BUY", "SELL", "AVOID", "HOLD"], 1):
+        c[i].metric(f"{charts.SHAPE_GLYPH[sig]} {sig}", int(counts.get(sig, 0)), border=True, help=G[sig])
 
     # ---- backtest headline
-    full = monthly[monthly.index <= monthly.index.max()]
-    stt = backtest.stats_table(full, ["BUY", "SELL", "S&P 500", "Long BUY / short SELL", "Universe (equal-weight)"])
-    yrs = len(full) / 12
+    stt = backtest.stats_table(monthly, ["BUY", "SELL", "S&P 500", "Long BUY / short SELL", "Universe (equal-weight)"])
+    yrs = len(monthly) / 12
+    uni = stt.loc["CAGR", "Universe (equal-weight)"]
     c = st.columns(4)
-    c[0].metric(f"BUY portfolio CAGR ({yrs:.1f} yrs)", ui.pct(stt.loc["CAGR", "BUY"]),
-                delta=f"{(stt.loc['CAGR', 'BUY'] - stt.loc['CAGR', 'Universe (equal-weight)']) * 100:+.1f} pts vs universe",
-                border=True)
-    c[1].metric("SELL basket CAGR", ui.pct(stt.loc["CAGR", "SELL"]),
-                delta=f"{(stt.loc['CAGR', 'SELL'] - stt.loc['CAGR', 'S&P 500']) * 100:+.1f} pts vs S&P 500",
-                delta_color="inverse", border=True)
-    c[2].metric("Long BUY / short SELL CAGR", ui.pct(stt.loc["CAGR", "Long BUY / short SELL"]), border=True)
+    c[0].metric("BUY return / year", ui.pct(stt.loc["CAGR", "BUY"]),
+                delta=f"{(stt.loc['CAGR', 'BUY'] - uni) * 100:+.1f} pts vs all firms",
+                border=True, help=f"Over {yrs:.0f} years. " + G["CAGR"] + " Compared with " + G["Equal-weight universe"].lower())
+    c[1].metric("SELL return / year", ui.pct(stt.loc["CAGR", "SELL"]),
+                delta=f"{(stt.loc['CAGR', 'SELL'] - uni) * 100:+.1f} pts vs all firms",
+                delta_color="inverse", border=True,
+                help="Lower is better here: SELL candidates should do worse than the market.")
+    c[2].metric("Long/short return / year", ui.pct(stt.loc["CAGR", "Long BUY / short SELL"]), border=True,
+                help="Buy the BUY list and short the SELL list each year: earns the gap between them.")
     beat = (yearly["BUY"] > yearly["S&P 500"]).sum()
     c[3].metric("Years BUY beat the S&P 500", f"{beat} of {len(yearly)}", border=True)
 
-    st.plotly_chart(charts.value_quality_map(cur, s.cheap_cut, s.expensive_cut,
-                                             highlight=engine.pick(cur, "BUY", 5).pipe(
-                                                 lambda d: pd.concat([d, engine.pick(cur, "SELL", 5)]))),
-                    width="stretch")
+    st.subheader("Today's screen at a glance")
+    ui.signal_legend()
+    top = pd.concat([engine.pick(cur, "BUY", 5), engine.pick(cur, "SELL", 5)])
+    ui.chart(charts.value_quality_map(cur, s.cheap_cut, s.expensive_cut, highlight=top),
+             table=pd.DataFrame({"Signal": top["signal"], "Ticker": top["ticker"], "Company": top["name"],
+                                 "Cheapness percentile": (100 * top["cheap_pct"]).round(0),
+                                 "Quality percentile": (100 * top["quality_pct"]).round(0)}),
+             note="the 10 labelled firms")
     nb, ns = int(counts.get("BUY", 0)), int(counts.get("SELL", 0))
-    ui.takeaway(f"BUY candidates cluster in the top-right (cheap <i>and</i> high quality); SELL candidates sit toward the "
-                f"left (expensive) and low (weak quality) — outlined dots are today's top 5 on each side. Under the current settings "
-                f"{nb} firms qualify as BUY and {ns} as SELL.")
+    ui.takeaway(f"BUY candidates (▲) cluster top-right: cheap <i>and</i> high quality. SELL candidates (▼) sit to the "
+                f"left (expensive) and low (weak quality). Labelled firms are today's top 5 on each side. "
+                f"Under the current settings {nb} firms are BUY and {ns} are SELL.")
 
     a, b = st.columns(2)
+    steps = engine.funnel(cur, s)
     with a:
-        st.plotly_chart(charts.funnel_chart(engine.funnel(cur, s)), width="stretch")
+        ui.chart(charts.funnel_chart(steps), table=pd.DataFrame(steps, columns=["Step", "Firms left"]))
     with b:
-        st.plotly_chart(charts.sector_signals(cur[cur["signal"] != "HOLD"]), width="stretch")
+        sec = cur[cur["signal"] != "HOLD"].pivot_table(index="sector", columns="signal", values="ticker",
+                                                       aggfunc="count", fill_value=0).reset_index()
+        ui.chart(charts.sector_signals(cur[cur["signal"] != "HOLD"]), table=sec.rename(columns={"sector": "Sector"}))
 
+    st.subheader("Would this screen have worked?")
     cols = ["BUY", "Universe (equal-weight)", "S&P 500", "SELL"]
-    st.plotly_chart(charts.growth_chart(monthly, cols,
-                                        title="Would this screen have worked? Growth of $10,000 since July 2015"),
-                    width="stretch")
     g = (1 + monthly[cols]).prod() * 10000
-    ui.takeaway(f"$10,000 in the BUY portfolio every July grew to <b>${g['BUY']:,.0f}</b> vs <b>${g['Universe (equal-weight)']:,.0f}</b> "
-                f"for an equal-weighted holding of every screened firm (the like-for-like benchmark) and ${g['S&P 500']:,.0f} "
-                f"for the cap-weighted S&P 500, which was carried by a handful of mega-cap tech stocks. The SELL basket "
-                f"grew to only <b>${g['SELL']:,.0f}</b>"
-                f"{' — it lagged both benchmarks, so shorting it would have paid' if g['SELL'] < min(g['S&P 500'], g['Universe (equal-weight)']) else ''}.")
+    ui.chart(charts.growth_chart(monthly, cols, title="Growth of $10,000 since July 2015"),
+             table=yearly[["formation", "BUY", "SELL", "Universe (equal-weight)", "S&P 500"]]
+             .assign(formation=lambda d: "Jul " + d["formation"].str[:4])
+             .rename(columns={"formation": "Holding year"})
+             .round(3), note="return in each holding year")
+    ui.takeaway(f"$10,000 in the BUY portfolio, refreshed every July, grew to <b>${g['BUY']:,.0f}</b>, vs "
+                f"<b>${g['Universe (equal-weight)']:,.0f}</b> for holding every screened firm equally (the fair "
+                f"comparison) and ${g['S&P 500']:,.0f} for the S&P 500, which was carried by a handful of mega-cap "
+                f"tech stocks. The SELL list grew to only <b>${g['SELL']:,.0f}</b>"
+                f"{', so shorting it would have paid' if g['SELL'] < min(g['S&P 500'], g['Universe (equal-weight)']) else ''}.")
     st.page_link(common.page("backtest"), label="Open the full backtest →", icon="📈")
 
     st.subheader("Today's top ideas")
@@ -98,6 +113,7 @@ def render():
                 "F_SCORE": t["f_score"], "Red flags": t["red_flags"],
             })
             st.dataframe(show, hide_index=True, width="stretch",
-                         column_config={"EBIT/TEV": st.column_config.NumberColumn(format="percent"),
-                                        "F_SCORE": st.column_config.NumberColumn(format="%d")})
-    st.page_link(common.page("ideas"), label="Full theses for every idea →", icon="⭐")
+                         column_config={"EBIT/TEV": st.column_config.NumberColumn(format="percent", help=G["EBIT/TEV"]),
+                                        "F_SCORE": st.column_config.NumberColumn(format="%d", help=G["F_SCORE"]),
+                                        "Red flags": st.column_config.NumberColumn(help=G["Red flags"])})
+    st.page_link(common.page("ideas"), label="Read the reasoning behind every idea →", icon="⭐")

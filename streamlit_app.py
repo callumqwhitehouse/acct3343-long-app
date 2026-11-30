@@ -10,12 +10,13 @@ st.set_page_config(page_title="Quantitative Value Lab · ACCT 3343", page_icon="
 from core import charts, data, ui  # noqa: E402
 from views import overview, ideas, screener, company, backtest_page, lab, method  # noqa: E402
 
-_theme = ui.theme_kind()
-charts.use_theme(_theme)
-ui.style(_theme)
 feats = data.features()
 sectors = sorted(feats["sector"].dropna().unique())
 st.session_state["settings"] = ui.sidebar(sectors)
+_theme = ui.theme_kind()
+_cvd, _large = st.session_state.get("ui_cvd", False), st.session_state.get("ui_large", False)
+charts.use_theme(_theme, cvd=_cvd, large=_large)
+ui.style(_theme, cvd=_cvd, large=_large)
 
 pages = [
     st.Page(overview.render, title="Dashboard", icon="📊", default=True),

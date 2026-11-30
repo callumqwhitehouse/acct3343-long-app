@@ -17,11 +17,12 @@ SIGNAL_SORTS = {
 
 def render():
     s = common.settings()
-    st.title("📈 Backtest: would these rules have worked?")
-    st.markdown("<div class='lede'>The sidebar rules are applied on <b>every 1 July from 2015 to 2026</b> using only "
-                "the 10-Ks already filed by that date and that day's market value. Each portfolio is held for 12 "
-                "months, equal-weighted, with dividends reinvested, and compared with the S&P 500 total-return "
-                "index.</div>", unsafe_allow_html=True)
+    ui.page_header("📈 Backtest: would these rules have worked?",
+                   "Your sidebar rules are applied on <b>every 1 July from 2015 to 2026</b>, using only the 10-Ks "
+                   "already filed by that date. Each portfolio is held for 12 months, equal-weighted, with dividends "
+                   "reinvested, and compared with the market.",
+                   tip="change a sidebar setting and watch the growth chart and scorecard below update.")
+    ui.screen_line(s)
     st.markdown(
         "<div class='clock'><div class='step'><b>1 · READ</b>Latest 10-K filed before 1 July</div><div class='arrow'>→</div>"
         "<div class='step'><b>2 · RANK</b>Apply your sidebar screen to that year's universe</div><div class='arrow'>→</div>"
@@ -45,17 +46,17 @@ def render():
     stt = backtest.stats_table(mm, cols)
     k = st.columns(5)
     uni = backtest.stats(mm["Universe (equal-weight)"], mm["rf"], mm["S&P 500"])["CAGR"]
-    k[0].metric("BUY CAGR", ui.pct(stt.loc["CAGR", "BUY"]),
-                f"{(stt.loc['CAGR', 'BUY'] - uni) * 100:+.1f} pts vs equal-weight universe", border=True)
+    k[0].metric("BUY CAGR", help=ui.GLOSSARY["CAGR"], value=ui.pct(stt.loc["CAGR", "BUY"]),
+                delta=f"{(stt.loc['CAGR', 'BUY'] - uni) * 100:+.1f} pts vs equal-weight universe", border=True)
     k[1].metric("S&P 500 · universe CAGR", f"{ui.pct(stt.loc['CAGR', 'S&P 500'])} · {ui.pct(uni)}", border=True,
                 help="Cap-weighted S&P 500 total return · every screened firm, equal-weighted")
-    k[2].metric("BUY Sharpe", ui.num(stt.loc["Sharpe", "BUY"]),
-                f"{stt.loc['Sharpe', 'BUY'] - stt.loc['Sharpe', 'S&P 500']:+.2f} vs S&P", border=True)
-    k[3].metric("BUY CAPM alpha", ui.pct(stt.loc["CAPM alpha (annual)", "BUY"]),
-                f"t = {stt.loc['Alpha t-stat', 'BUY']:.2f}", delta_color="off", border=True)
-    k[4].metric("Long/short CAGR", ui.pct(stt.loc["CAGR", "Long BUY / short SELL"]), border=True)
+    k[2].metric("BUY Sharpe", help=ui.GLOSSARY["Sharpe"], value=ui.num(stt.loc["Sharpe", "BUY"]),
+                delta=f"{stt.loc['Sharpe', 'BUY'] - stt.loc['Sharpe', 'S&P 500']:+.2f} vs S&P", border=True)
+    k[3].metric("BUY CAPM alpha", help=ui.GLOSSARY["Alpha"], value=ui.pct(stt.loc["CAPM alpha (annual)", "BUY"]),
+                delta=f"t = {stt.loc['Alpha t-stat', 'BUY']:.2f}", delta_color="off", border=True)
+    k[4].metric("Long/short CAGR", help="Return from buying the BUY list and shorting the SELL list.", value=ui.pct(stt.loc["CAGR", "Long BUY / short SELL"]), border=True)
 
-    st.plotly_chart(charts.growth_chart(mm, [c_ for c_ in cols if c_ != "Long BUY / short SELL"], log=log),
+    ui.chart(charts.growth_chart(mm, [c_ for c_ in cols if c_ != "Long BUY / short SELL"], log=log),
                     width="stretch")
     w = (1 + mm[["BUY", "SELL", "S&P 500"]]).prod()
     better = stt.loc["CAGR", "BUY"] > stt.loc["CAGR", "S&P 500"]
@@ -86,7 +87,7 @@ def render():
     t1, t2, t3, t4, t5 = st.tabs(["Year by year", "Drawdowns", "Monthly heatmap", "Does each signal sort returns?",
                                   "Price-ratio horse race"])
     with t1:
-        st.plotly_chart(charts.yearly_bars(yy, ["BUY", "S&P 500", "SELL"]), width="stretch")
+        ui.chart(charts.yearly_bars(yy, ["BUY", "S&P 500", "SELL"]), width="stretch")
         tb = yy[["formation", "n_universe", "n_buy", "n_sell", "BUY", "SELL", "S&P 500", "BUY vs S&P 500",
                  "Long BUY / short SELL"]].copy()
         tb["formation"] = "1 Jul " + tb["formation"].str[:4] + np.where(yy["months"] < 12, " (partial)", "")
@@ -100,11 +101,16 @@ def render():
                     f"index (a winning short) in <b>{shorts} of {len(yy)}</b>. Consistency across years matters more "
                     f"than one big year (Ch 10: 'would it work again?').")
     with t2:
-        st.plotly_chart(charts.drawdown_chart(backtest.drawdowns(mm, ["BUY", "SELL", "S&P 500"])),
+        _dd = backtest.drawdowns(mm, ["BUY", "SELL", "S&P 500"])
+        ui.chart(charts.drawdown_chart(_dd), table=_dd.min().rename("Worst drawdown").round(3).reset_index()
+                 .rename(columns={"index": "Portfolio"}),
                         width="stretch")
     with t3:
         which = st.radio("Strategy", ["BUY", "SELL", "Long BUY / short SELL", "S&P 500"], horizontal=True)
-        st.plotly_chart(charts.monthly_heatmap(mm[which], f"{which}: month by month"), width="stretch")
+        _hm = mm[which].to_frame("r").assign(Year=lambda d: d.index.year, Month=lambda d: d.index.strftime("%b"))
+        ui.chart(charts.monthly_heatmap(mm[which], f"{which}: month by month"),
+                 table=_hm.pivot(index="Year", columns="Month", values="r").round(3).reset_index(),
+                 note="monthly returns")
     with t4:
         a, b = st.columns([2, 1])
         metric = a.selectbox("Sort firms by", list(SIGNAL_SORTS), format_func=lambda k: SIGNAL_SORTS[k])
@@ -117,7 +123,8 @@ def render():
             st.info("Not enough data for this measure.")
         else:
             cagr = br.apply(backtest.cagr_from_yearly)
-            st.plotly_chart(charts.bucket_chart(cagr, f"Annual return by {SIGNAL_SORTS[metric].lower()} bucket",
+            ui.chart(table=pd.DataFrame({"Bucket": cagr.index, "Annual return": cagr.round(4).values}),
+                     fig=charts.bucket_chart(cagr, f"Annual return by {SIGNAL_SORTS[metric].lower()} bucket",
                                                 f"Bucket 1 = lowest value, {q} = highest · equal-weighted · "
                                                 f"{len(br)} formation years", "Bucket (low → high)"),
                             width="stretch")
@@ -139,7 +146,7 @@ def render():
                          "Spread": cg.iloc[-1] - cg.iloc[0]})
         hr = pd.DataFrame(rows)
         if len(hr):
-            st.plotly_chart(charts.horse_race(hr), width="stretch")
+            ui.chart(charts.horse_race(hr), width="stretch")
             win = hr.sort_values("Value (top decile)").iloc[-1]
             ui.takeaway(f"In this universe and period the winning ratio was <b>{win['Ratio']}</b> "
                         f"({ui.pct(win['Value (top decile)'])} a year for the cheapest decile). In Quantitative Value "

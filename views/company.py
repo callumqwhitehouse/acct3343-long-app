@@ -60,10 +60,10 @@ def render():
     c[0].metric("Market cap", charts.money(r["mcap"]), border=True)
     c[1].metric("EBIT / TEV", ui.pct(r["ebit_tev"]), border=True,
                 help=f"Universe median {ui.pct(med['ebit_tev'])}")
-    c[2].metric("F_SCORE", f"{ui.num(r['f_score'], 0)}/9", border=True)
-    c[3].metric("Altman Z", ui.num(r["altman_z"]), border=True)
-    c[4].metric("Beneish M", ui.num(r["m_score"]), border=True)
-    c[5].metric("Red flags", int(r["red_flags"]), border=True)
+    c[2].metric("F_SCORE", help=ui.GLOSSARY["F_SCORE"], value=f"{ui.num(r['f_score'], 0)}/9", border=True)
+    c[3].metric("Altman Z", help=ui.GLOSSARY["Altman Z"], value=ui.num(r["altman_z"]), border=True)
+    c[4].metric("Beneish M", help=ui.GLOSSARY["M-score"], value=ui.num(r["m_score"]), border=True)
+    c[5].metric("Red flags", help=ui.GLOSSARY["Red flags"], value=int(r["red_flags"]), border=True)
     if r["signal"] in ("BUY", "SELL"):
         with st.container(border=True):
             for line in ui.thesis(r, med, r["signal"]):
@@ -97,7 +97,11 @@ def render():
             ("Altman Z", p("altman_z"), ui.num(r["altman_z"])),
             ("Shareholder yield", p("shareholder_yield"), ui.pct(r["shareholder_yield"])),
         ]
-        st.plotly_chart(charts.percentile_profile(items), width="stretch")
+        ui.chart(charts.percentile_profile(items),
+                 table=pd.DataFrame({"Measure": [i[0] for i in items],
+                                     "Percentile (100 = best)": [round(100 * i[1]) if np.isfinite(i[1]) else None
+                                                                 for i in items],
+                                     "Value": [i[2] for i in items]}))
         st.markdown(f"##### vs the {r['sector']} sector ({len(sec)} firms)")
         rows = [("EBIT / TEV", "ebit_tev", "{:.1%}"), ("Earnings yield", "earnings_yield", "{:.1%}"),
                 ("Book-to-market", "book_to_market", "{:.2f}"), ("Gross margin", "gross_margin", "{:.1%}"),
@@ -119,11 +123,11 @@ def render():
             st.metric("COMBOACCRUAL risk percentile", ui.pct(r["accrual_risk"], 0),
                       help="Average of STA and SNOA percentiles, re-ranked. Higher = worse.")
         with b:
-            st.plotly_chart(charts.histogram_with_marker(cur["sta"], r["sta"], "Scaled total accruals (STA), all firms",
+            ui.chart(charts.histogram_with_marker(cur["sta"], r["sta"], "Scaled total accruals (STA), all firms",
                                                          xfmt=".0%", xlabel="STA", ref=0, ref_label="cash = earnings"),
                             width="stretch")
         comp = {BENEISH_LAB[k]: (r[k], np.isfinite(r[k]) and r[k] > BENEISH_WARN[k]) for k in BENEISH_WARN}
-        st.plotly_chart(charts.index_bars(comp, f"Beneish M-score components · M = {ui.num(r['m_score'])} "
+        ui.chart(charts.index_bars(comp, f"Beneish M-score components · M = {ui.num(r['m_score'])} "
                                                 f"({'above' if r['m_score'] > -1.78 else 'below'} the −1.78 warning line)",
                                           "Each index compares this year with last year (1.0 = no change). Red = above "
                                           "the average for known manipulators."), width="stretch")
@@ -138,7 +142,7 @@ def render():
                  ("3.3 × EBIT/TA", 3.3 * r["z_ebit"]), ("0.6 × MVE/TL", 0.6 * r["z_mve"]),
                  ("1.0 × Sales/TA", 1.0 * r["z_sales"])]
         parts = [(n, v if np.isfinite(v) else 0.0) for n, v in parts]
-        st.plotly_chart(charts.contribution_chart(
+        ui.chart(charts.contribution_chart(
             parts, "Altman Z", thresholds=[(1.81, "distress < 1.81", charts.BAD_TEXT), (2.99, "safe > 2.99", charts.GOOD_TEXT)],
             title="Altman Z-score, built up from its five ratios",
             subtitle="Working capital, retained earnings, EBIT, market value of equity / liabilities, and sales"),
@@ -177,7 +181,9 @@ def render():
                 ("Asset turnover", r["dp_turnover"], sec["dp_turnover"].median(), "{:.2f}×"),
                 ("Equity multiplier", r["dp_leverage"], sec["dp_leverage"].median(), "{:.2f}×")]
         rows = [(a_, float(v) if v is not None else np.nan, float(m_), f) for a_, v, m_, f in rows]
-        st.plotly_chart(charts.dupont_bars(rows), width="stretch")
+        ui.chart(charts.dupont_bars(rows), table=pd.DataFrame(
+            {"Measure": [x[0] for x in rows], "This firm": [x[3].format(x[1]) if np.isfinite(x[1]) else "n/a" for x in rows],
+             "Sector median": [x[3].format(x[2]) if np.isfinite(x[2]) else "n/a" for x in rows]}))
         if np.isfinite(r["roe"]):
             drivers = []
             for a_, v, m_, f in rows[1:]:
@@ -198,11 +204,11 @@ def render():
         else:
             a, b = st.columns(2)
             with a:
-                st.plotly_chart(charts.trend_lines(h, [("revenue", "Revenue"), ("gross_profit", "Gross profit"),
+                ui.chart(charts.trend_lines(h, [("revenue", "Revenue"), ("gross_profit", "Gross profit"),
                                                        ("ebit", "EBIT")], "Revenue and profit",
                                                    "Annual, from each 10-K"), width="stretch")
             with b:
-                st.plotly_chart(charts.trend_lines(h, [("net_income", "Net income"), ("cfo", "Operating cash flow"),
+                ui.chart(charts.trend_lines(h, [("net_income", "Net income"), ("cfo", "Operating cash flow"),
                                                        ("fcf", "Free cash flow")], "Earnings vs cash flow",
                                                    "When net income runs above cash flow, accruals are building"),
                                 width="stretch")
@@ -210,13 +216,13 @@ def render():
                           nm=h["net_income"] / h["revenue"], roa=h["net_income"] / h["total_assets"])
             a, b = st.columns(2)
             with a:
-                st.plotly_chart(charts.trend_lines(hh, [("gm", "Gross margin"), ("om", "Operating margin"),
+                ui.chart(charts.trend_lines(hh, [("gm", "Gross margin"), ("om", "Operating margin"),
                                                         ("nm", "Net margin")], "Margins", "Stable or rising margins "
                                                    "signal franchise power (Ch 5)", fmt="%"), width="stretch")
             with b:
                 hh = hh.assign(shr=h["diluted_shares"])
                 hh["shr_chg"] = hh["shr"].pct_change()
-                st.plotly_chart(charts.trend_lines(hh, [("roa", "Return on assets"), ("shr_chg", "Change in share count")],
+                ui.chart(charts.trend_lines(hh, [("roa", "Return on assets"), ("shr_chg", "Change in share count")],
                                                    "ROA and share count", "Falling share count = net buybacks (Ch 8)",
                                                    fmt="%"), width="stretch")
 
@@ -228,7 +234,7 @@ def render():
         if px.empty:
             st.info("No price history.")
         else:
-            st.plotly_chart(charts.stock_vs_market(px, data.bench(), hist), width="stretch")
+            ui.chart(charts.stock_vs_market(px, data.bench(), hist), width="stretch")
         fwd = data.forward()
         bm = data.bench().set_index("date")
         rows = []

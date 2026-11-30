@@ -18,7 +18,10 @@ import pandas as pd
 import plotly.graph_objects as go
 
 FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
-SIGNAL_ICON = {"BUY": "🟢", "SELL": "🔴", "AVOID": "🟠", "HOLD": "⚪"}
+# Shapes and dash patterns are a second channel, so meaning never depends on colour alone.
+SYMBOL = {"BUY": "triangle-up", "SELL": "triangle-down", "AVOID": "diamond", "HOLD": "circle"}
+SHAPE_GLYPH = {"BUY": "▲", "SELL": "▼", "AVOID": "◆", "HOLD": "●"}
+DASH = {"SELL": "dash", "Universe (equal-weight)": "dot", "Long BUY / short SELL": "dashdot"}
 
 _STATUS = {"BUY": "#0ca30c", "SELL": "#d03b3b", "AVOID": "#ec835a"}
 
@@ -26,7 +29,8 @@ LIGHT = dict(
     INK="#0b0b0b", INK2="#52514e", MUTED="#898781", GRID="#e1e0d9", AXIS="#c3c2b7", SURFACE="#fcfcfb",
     HOVER_BG="#ffffff", LABEL_BG="rgba(252,252,251,0.85)",
     SOFT="#86b6ef", SOFT_RED="#e88a8a", BLUE="#2a78d6", ORANGE="#eb6834",
-    GOOD_TEXT="#006300", BAD_TEXT="#b02c2c",
+    GOOD_TEXT="#006300", BAD_TEXT="#b02c2c", GOOD="#0ca30c", BAD="#d03b3b",
+    SIGNAL_ICON={"BUY": "🟢", "SELL": "🔴", "AVOID": "🟠", "HOLD": "⚪"},
     SIGNAL={**_STATUS, "HOLD": "#c3c2b7"},
     SERIES={"BUY": "#0ca30c", "SELL": "#d03b3b", "S&P 500": "#2a78d6", "Universe (equal-weight)": "#898781",
             "Long BUY / short SELL": "#6250d6", "Strategy": "#0ca30c"},
@@ -38,7 +42,8 @@ DARK = dict(
     INK="#f0efec", INK2="#c3c2b7", MUTED="#898781", GRID="#2c2c2a", AXIS="#45453f", SURFACE="#121211",
     HOVER_BG="#262624", LABEL_BG="rgba(18,18,17,0.85)",
     SOFT="#256abf", SOFT_RED="#b04a4a", BLUE="#3987e5", ORANGE="#d95926",
-    GOOD_TEXT="#0ca30c", BAD_TEXT="#e66767",
+    GOOD_TEXT="#0ca30c", BAD_TEXT="#e66767", GOOD="#0ca30c", BAD="#d03b3b",
+    SIGNAL_ICON={"BUY": "🟢", "SELL": "🔴", "AVOID": "🟠", "HOLD": "⚪"},
     SIGNAL={**_STATUS, "HOLD": "#5c5b56"},
     SERIES={"BUY": "#0ca30c", "SELL": "#e66767", "S&P 500": "#3987e5", "Universe (equal-weight)": "#898781",
             "Long BUY / short SELL": "#9085e9", "Strategy": "#0ca30c"},
@@ -47,21 +52,45 @@ DARK = dict(
     DIVERGING=[[0.0, "#e66767"], [0.25, "#8a3b3b"], [0.5, "#383835"], [0.75, "#2a5f9e"], [1.0, "#5598e7"]],
 )
 
+# Colorblind-friendly overrides: blue / orange / yellow instead of green / red / orange.
+CVD = {
+    "light": dict(
+        GOOD_TEXT="#1c5cab", BAD_TEXT="#b4521f", GOOD="#2a78d6", BAD="#eb6834",
+        SIGNAL_ICON={"BUY": "🔵", "SELL": "🟠", "AVOID": "🟡", "HOLD": "⚪"},
+        SIGNAL={"BUY": "#2a78d6", "SELL": "#eb6834", "AVOID": "#eda100", "HOLD": "#c3c2b7"},
+        SERIES={"BUY": "#2a78d6", "SELL": "#eb6834", "S&P 500": "#52514e", "Universe (equal-weight)": "#898781",
+                "Long BUY / short SELL": "#1baf7a", "Strategy": "#2a78d6"},
+    ),
+    "dark": dict(
+        GOOD_TEXT="#5598e7", BAD_TEXT="#eb8a5f", GOOD="#3987e5", BAD="#d95926",
+        SIGNAL_ICON={"BUY": "🔵", "SELL": "🟠", "AVOID": "🟡", "HOLD": "⚪"},
+        SIGNAL={"BUY": "#3987e5", "SELL": "#d95926", "AVOID": "#c98500", "HOLD": "#5c5b56"},
+        SERIES={"BUY": "#3987e5", "SELL": "#d95926", "S&P 500": "#c3c2b7", "Universe (equal-weight)": "#898781",
+                "Long BUY / short SELL": "#199e70", "Strategy": "#3987e5"},
+    ),
+}
+
 _local = threading.local()
 
 
-def use_theme(kind):
-    """Select the palette for this viewer's run ('light' or 'dark')."""
-    _local.palette = DARK if kind == "dark" else LIGHT
+def use_theme(kind, cvd=False, large=False):
+    """Select this viewer's palette: light/dark, colorblind-friendly, larger text."""
+    pal = dict(DARK if kind == "dark" else LIGHT)
+    if cvd:
+        pal.update(CVD["dark" if kind == "dark" else "light"])
+    pal["SCALE"] = 1.18 if large else 1.0
+    pal["KIND"] = kind
+    _local.palette = pal
 
 
 def is_dark():
-    return getattr(_local, "palette", LIGHT) is DARK
+    return getattr(_local, "palette", LIGHT).get("KIND") == "dark"
 
 
 class _Palette:
     def __getattr__(self, name):
-        return getattr(_local, "palette", LIGHT)[name]
+        pal = getattr(_local, "palette", LIGHT)
+        return pal.get(name, 1.0 if name == "SCALE" else None)
 
 
 C = _Palette()
@@ -76,19 +105,20 @@ def __getattr__(name):
 
 
 def base(fig, height=380, title=None, subtitle=None, legend=True, yfmt=None, xfmt=None):
+    k = C.SCALE or 1.0
     t = None
     if title:
-        t = dict(text=f"<b>{title}</b>" + (f"<br><span style='font-size:12px;color:{C.INK2}'>{subtitle}</span>"
+        t = dict(text=f"<b>{title}</b>" + (f"<br><span style='font-size:{12 * k:.0f}px;color:{C.INK2}'>{subtitle}</span>"
                                            if subtitle else ""),
                  x=0, xanchor="left", xref="paper", yref="container", y=1, yanchor="top", pad=dict(t=14),
-                 font=dict(size=15, color=C.INK))
+                 font=dict(size=15 * k, color=C.INK))
     fig.update_layout(
-        title=t, height=height, font=dict(family=FONT, size=12.5, color=C.INK2),
+        title=t, height=int(height * (1 + (k - 1) * 0.6)), font=dict(family=FONT, size=12.5 * k, color=C.INK2),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        margin=dict(l=8, r=16, t=64 if title else 16, b=8),
-        hoverlabel=dict(bgcolor=C.HOVER_BG, bordercolor=C.AXIS, font=dict(family=FONT, color=C.INK, size=12.5)),
+        margin=dict(l=8, r=16, t=int((64 if title else 16) * k), b=8),
+        hoverlabel=dict(bgcolor=C.HOVER_BG, bordercolor=C.AXIS, font=dict(family=FONT, color=C.INK, size=13 * k)),
         legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, xanchor="left", bgcolor="rgba(0,0,0,0)",
-                    font=dict(size=12, color=C.INK2), title=None) if legend else None,
+                    font=dict(size=12 * k, color=C.INK2), title=None) if legend else None,
         showlegend=legend,
     )
     fig.update_xaxes(showgrid=False, linecolor=C.AXIS, tickcolor=C.AXIS, ticks="outside", ticklen=4,
@@ -100,7 +130,7 @@ def base(fig, height=380, title=None, subtitle=None, legend=True, yfmt=None, xfm
     if xfmt:
         fig.update_xaxes(tickformat=xfmt)
     if title and legend:
-        fig.update_layout(margin=dict(t=92), legend=dict(y=1.02))
+        fig.update_layout(margin=dict(t=int(92 * k)), legend=dict(y=1.02))
     return fig
 
 
@@ -118,7 +148,7 @@ def money(x):
 def value_quality_map(df, cheap_cut, expensive_cut, highlight=None):
     fig = go.Figure()
     x0, x1 = 100 * (1 - cheap_cut), 100 * expensive_cut
-    fig.add_vrect(x0=x0, x1=100, fillcolor="#0ca30c", opacity=0.05, line_width=0)
+    fig.add_vrect(x0=x0, x1=100, fillcolor=C.GOOD, opacity=0.06, line_width=0)
     for sig in ["HOLD", "AVOID", "SELL", "BUY"]:
         d = df[df["signal"] == sig]
         if d.empty:
@@ -126,8 +156,8 @@ def value_quality_map(df, cheap_cut, expensive_cut, highlight=None):
         size = np.clip(np.sqrt(d["mcap"] / 1e9) * 2.2 + 5, 6, 26) if sig != "HOLD" else 6
         fig.add_trace(go.Scattergl(
             x=100 * d["cheap_pct"], y=100 * d["quality_pct"], mode="markers",
-            name=f"{SIGNAL_ICON[sig]} {sig} ({len(d)})",
-            marker=dict(color=C.SIGNAL[sig], size=size, opacity=0.35 if sig == "HOLD" else 0.85,
+            name=f"{SHAPE_GLYPH[sig]} {sig} ({len(d)})",
+            marker=dict(color=C.SIGNAL[sig], size=size, opacity=0.35 if sig == "HOLD" else 0.85, symbol=SYMBOL[sig],
                         line=dict(color=C.SURFACE, width=1)),
             customdata=np.stack([d["ticker"], d["name"].fillna(""), d["sector"].fillna(""),
                                  d["mcap"].map(money), d["ebit_tev"], d["f_score"], d["red_flags"]], axis=1),
@@ -176,7 +206,7 @@ def sector_signals(df):
     fig = go.Figure()
     for sig in ["BUY", "SELL", "AVOID"]:
         c = df[df["signal"] == sig].groupby("sector").size().reindex(order).fillna(0)
-        fig.add_trace(go.Bar(y=order, x=c.values, orientation="h", name=f"{SIGNAL_ICON[sig]} {sig}",
+        fig.add_trace(go.Bar(y=order, x=c.values, orientation="h", name=f"{C.SIGNAL_ICON[sig]} {sig}",
                              marker=dict(color=C.SIGNAL[sig], line=dict(color=C.SURFACE, width=2)),
                              hovertemplate="%{y}: %{x} " + sig + "<extra></extra>"))
     base(fig, height=420, title="Signals by sector", subtitle="Number of candidates in each sector")
@@ -217,7 +247,8 @@ def growth_chart(monthly, cols, start_value=10000, log=True, title="Growth of $1
     fig = go.Figure()
     for c in cols:
         fig.add_trace(go.Scatter(x=w.index, y=w[c], name=c, mode="lines",
-                                 line=dict(color=C.SERIES.get(c, C.CAT[0]), width=2.5 if c != "Universe (equal-weight)" else 2),
+                                 line=dict(color=C.SERIES.get(c, C.CAT[0]), dash=DASH.get(c, "solid"),
+                                           width=2.5 if c != "Universe (equal-weight)" else 2),
                                  hovertemplate=c + ": $%{y:,.0f}<extra></extra>"))
 
     # end-of-line value labels, nudged apart so they never overlap
@@ -249,7 +280,7 @@ def drawdown_chart(dd):
     fig = go.Figure()
     for c in dd.columns:
         fig.add_trace(go.Scatter(x=dd.index, y=dd[c], name=c, mode="lines",
-                                 line=dict(color=C.SERIES.get(c, C.CAT[0]), width=2),
+                                 line=dict(color=C.SERIES.get(c, C.CAT[0]), width=2, dash=DASH.get(c, "solid")),
                                  hovertemplate=c + ": %{y:.1%}<extra></extra>"))
     base(fig, height=320, title="Drawdowns: how far below its previous peak",
          subtitle="The worst point is the maximum drawdown (absolute risk, Ch 7)", yfmt=".0%")
@@ -336,7 +367,7 @@ def percentile_profile(items):
     items = [i for i in items if i[1] is not None and np.isfinite(i[1])][::-1]
     labels = [i[0] for i in items]
     vals = [100 * i[1] for i in items]
-    colors = ["#0ca30c" if v >= 70 else "#d03b3b" if v <= 30 else C.SOFT for v in vals]
+    colors = [C.GOOD if v >= 70 else C.BAD if v <= 30 else C.SOFT for v in vals]
     fig = go.Figure()
     fig.add_trace(go.Bar(y=labels, x=vals, orientation="h", marker=dict(color=colors, line=dict(color=C.SURFACE, width=2)),
                          customdata=[i[2] for i in items],
@@ -344,7 +375,7 @@ def percentile_profile(items):
                          hovertemplate="%{y}<br>Better than %{x:.0f}% of firms · value %{customdata}<extra></extra>"))
     fig.add_vline(x=50, line=dict(color=C.MUTED, width=1))
     base(fig, height=60 + 30 * len(items), title="Scorecard vs every screened firm",
-         subtitle="Bar = percentile where 100 is best for an investor; green ≥ 70, red ≤ 30; label = actual value",
+         subtitle="Bar = percentile (100 = best for an investor). Strong ≥ 70, weak ≤ 30; label = actual value",
          legend=False)
     fig.update_xaxes(range=[0, 118], showgrid=True, gridcolor=C.GRID, title="Percentile (100 = best)",
                      tickvals=[0, 25, 50, 75, 100])
@@ -376,7 +407,7 @@ def index_bars(comp, title, subtitle, neutral=1.0):
     names = list(comp.keys())
     vals = [comp[k][0] for k in names]
     warn = [comp[k][1] for k in names]
-    colors = ["#d03b3b" if w else C.SOFT for w in warn]
+    colors = [C.BAD if w else C.SOFT for w in warn]
     fig = go.Figure(go.Bar(x=names, y=vals, marker=dict(color=colors, line=dict(color=C.SURFACE, width=2)),
                            text=[("n/a" if not np.isfinite(v) else f"{v:.2f}") for v in vals], textposition="outside",
                            textfont=dict(color=C.INK, size=11),
@@ -416,12 +447,12 @@ def stock_vs_market(px, bench, signals=None, title="Growth of $100: stock vs S&P
             if d.empty:
                 continue
             y = s.reindex(d["date"], method="ffill")
-            fig.add_trace(go.Scatter(x=d["date"], y=y.values, mode="markers", name=f"{SIGNAL_ICON[sig]} screen said {sig}",
-                                     marker=dict(color=C.SIGNAL[sig], size=13, symbol="diamond",
+            fig.add_trace(go.Scatter(x=d["date"], y=y.values, mode="markers", name=f"{SHAPE_GLYPH[sig]} screen said {sig}",
+                                     marker=dict(color=C.SIGNAL[sig], size=13, symbol=SYMBOL[sig],
                                                  line=dict(color=C.SURFACE, width=2)),
                                      hovertemplate="1 Jul %{x|%Y}: screen said " + sig + "<extra></extra>"))
     base(fig, height=380, title=title,
-         subtitle="Total return incl. dividends · diamonds = what the screen said on each 1 July (point-in-time)",
+         subtitle="Total return incl. dividends · markers (▲ BUY ▼ SELL ◆ AVOID ● HOLD) = what the screen said each 1 July",
          yfmt="$,.0f")
     fig.update_layout(hovermode="x unified")
     return fig
