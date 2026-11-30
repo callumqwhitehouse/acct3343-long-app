@@ -1,0 +1,402 @@
+"""Plotly chart builders with one consistent, accessible visual system.
+
+Colour roles
+  signals (status meaning, always shown with a label): BUY green, SELL red,
+  AVOID orange, HOLD grey.
+  series (identity): S&P 500 blue, long/short violet, universe grey.
+  ordered buckets (deciles): one blue ramp, light -> dark.
+  returns heatmap: diverging red <-> grey <-> blue.
+"""
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+
+INK = "#0b0b0b"
+INK2 = "#52514e"
+MUTED = "#898781"
+GRID = "#e1e0d9"
+AXIS = "#c3c2b7"
+SURFACE = "#fcfcfb"
+FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+
+SIGNAL = {"BUY": "#0ca30c", "SELL": "#d03b3b", "AVOID": "#ec835a", "HOLD": "#c3c2b7"}
+SIGNAL_ICON = {"BUY": "🟢", "SELL": "🔴", "AVOID": "🟠", "HOLD": "⚪"}
+SERIES = {
+    "BUY": "#0ca30c",
+    "SELL": "#d03b3b",
+    "S&P 500": "#2a78d6",
+    "Universe (equal-weight)": "#898781",
+    "Long BUY / short SELL": "#6250d6",
+    "Strategy": "#0ca30c",
+}
+CAT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+RAMP = ["#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab", "#184f95", "#104281", "#0d366b"]
+DIVERGING = [[0.0, "#b02c2c"], [0.25, "#e88a8a"], [0.5, "#f0efec"], [0.75, "#86b6ef"], [1.0, "#1c5cab"]]
+
+
+def base(fig, height=380, title=None, subtitle=None, legend=True, yfmt=None, xfmt=None):
+    t = None
+    if title:
+        t = dict(text=f"<b>{title}</b>" + (f"<br><span style='font-size:12px;color:{INK2}'>{subtitle}</span>"
+                                           if subtitle else ""),
+                 x=0, xanchor="left", xref="paper", yref="container", y=1, yanchor="top", pad=dict(t=14),
+                 font=dict(size=15, color=INK))
+    fig.update_layout(
+        title=t, height=height, font=dict(family=FONT, size=12.5, color=INK2),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(l=8, r=16, t=64 if title else 16, b=8),
+        hoverlabel=dict(bgcolor="white", bordercolor=AXIS, font=dict(family=FONT, color=INK, size=12.5)),
+        legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, xanchor="left", bgcolor="rgba(0,0,0,0)",
+                    font=dict(size=12, color=INK2), title=None) if legend else None,
+        showlegend=legend,
+    )
+    fig.update_xaxes(showgrid=False, linecolor=AXIS, tickcolor=AXIS, ticks="outside", ticklen=4,
+                     tickfont=dict(color=INK2), zeroline=False, title_font=dict(color=INK2, size=12))
+    fig.update_yaxes(gridcolor=GRID, gridwidth=1, linecolor=AXIS, zeroline=False, tickfont=dict(color=INK2),
+                     title_font=dict(color=INK2, size=12))
+    if yfmt:
+        fig.update_yaxes(tickformat=yfmt)
+    if xfmt:
+        fig.update_xaxes(tickformat=xfmt)
+    if title and legend:
+        fig.update_layout(margin=dict(t=92), legend=dict(y=1.02))
+    return fig
+
+
+def money(x):
+    if pd.isna(x):
+        return "n/a"
+    a = abs(x)
+    if a >= 1e12: return f"${x / 1e12:.2f}T"
+    if a >= 1e9: return f"${x / 1e9:.2f}B"
+    if a >= 1e6: return f"${x / 1e6:.0f}M"
+    return f"${x:,.0f}"
+
+
+# ------------------------------------------------------------------ overview
+def value_quality_map(df, cheap_cut, expensive_cut, highlight=None):
+    fig = go.Figure()
+    x0, x1 = 100 * (1 - cheap_cut), 100 * expensive_cut
+    fig.add_vrect(x0=x0, x1=100, fillcolor="#0ca30c", opacity=0.05, line_width=0)
+    for sig in ["HOLD", "AVOID", "SELL", "BUY"]:
+        d = df[df["signal"] == sig]
+        if d.empty:
+            continue
+        size = np.clip(np.sqrt(d["mcap"] / 1e9) * 2.2 + 5, 6, 26) if sig != "HOLD" else 6
+        fig.add_trace(go.Scattergl(
+            x=100 * d["cheap_pct"], y=100 * d["quality_pct"], mode="markers",
+            name=f"{SIGNAL_ICON[sig]} {sig} ({len(d)})",
+            marker=dict(color=SIGNAL[sig], size=size, opacity=0.35 if sig == "HOLD" else 0.85,
+                        line=dict(color=SURFACE, width=1)),
+            customdata=np.stack([d["ticker"], d["name"].fillna(""), d["sector"].fillna(""),
+                                 d["mcap"].map(money), d["ebit_tev"], d["f_score"], d["red_flags"]], axis=1),
+            hovertemplate="<b>%{customdata[0]}</b> · %{customdata[1]}<br>%{customdata[2]} · %{customdata[3]}"
+                          "<br>Cheaper than %{x:.0f}% · quality pct %{y:.0f}"
+                          "<br>EBIT/TEV %{customdata[4]:.1%} · F_SCORE %{customdata[5]:.0f}"
+                          " · red flags %{customdata[6]}<extra></extra>",
+        ))
+    if highlight is not None and len(highlight):
+        h = highlight
+        fig.add_trace(go.Scatter(x=100 * h["cheap_pct"], y=100 * h["quality_pct"], mode="markers+text",
+                                 text=h["ticker"], textposition="top center", showlegend=False,
+                                 textfont=dict(color=INK, size=11),
+                                 marker=dict(size=10, color="rgba(0,0,0,0)", line=dict(color=INK, width=1.5)),
+                                 hoverinfo="skip"))
+    fig.add_annotation(x=(x0 + 100) / 2, y=-1, text="BUY zone", showarrow=False, yanchor="bottom",
+                       font=dict(color="#006300", size=11.5))
+    fig.add_annotation(x=1, y=-1, text="← expensive (loss-makers at far left)", showarrow=False,
+                       font=dict(color=INK2, size=11.5), xanchor="left", yanchor="bottom")
+    base(fig, height=520, title="Where every company sits: cheapness vs quality",
+         subtitle="Each dot is a firm (size = market cap). Right = cheaper than more of the universe; up = higher quality.")
+    fig.update_xaxes(title="Cheapness percentile (100 = cheapest)", range=[-2, 102])
+    fig.update_yaxes(title="Quality percentile (franchise power + F_SCORE)", range=[-2, 106])
+    return fig
+
+
+def funnel_chart(steps):
+    labels = [s_[0] for s_ in steps][::-1]
+    vals = [s_[1] for s_ in steps][::-1]
+    n0 = steps[0][1] or 1
+    colors = [RAMP[min(9, 2 + i)] for i in range(len(steps))][::-1]
+    fig = go.Figure(go.Bar(y=labels, x=vals, orientation="h", marker=dict(color=colors, line=dict(color=SURFACE, width=2)),
+                           text=[f"<b>{v:,}</b>  ({v / n0:.0%})" for v in vals], textposition="outside",
+                           textfont=dict(color=INK, size=12), cliponaxis=False,
+                           hovertemplate="%{y}: %{x:,} firms<extra></extra>"))
+    base(fig, height=340, title="The screen as a funnel",
+         subtitle="Firms left after each step of the course process (today's data)", legend=False)
+    fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=INK, size=12.5))
+    fig.update_xaxes(showgrid=True, gridcolor=GRID, range=[0, n0 * 1.25], title="Firms remaining")
+    fig.update_layout(bargap=0.3)
+    return fig
+
+
+def sector_signals(df):
+    order = df.groupby("sector").size().sort_values().index.tolist()
+    fig = go.Figure()
+    for sig in ["BUY", "SELL", "AVOID"]:
+        c = df[df["signal"] == sig].groupby("sector").size().reindex(order).fillna(0)
+        fig.add_trace(go.Bar(y=order, x=c.values, orientation="h", name=f"{SIGNAL_ICON[sig]} {sig}",
+                             marker=dict(color=SIGNAL[sig], line=dict(color=SURFACE, width=2)),
+                             hovertemplate="%{y}: %{x} " + sig + "<extra></extra>"))
+    base(fig, height=420, title="Signals by sector", subtitle="Number of candidates in each sector")
+    fig.update_layout(barmode="stack", bargap=0.35)
+    fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=INK))
+    fig.update_xaxes(showgrid=True, gridcolor=GRID, title="Firms")
+    return fig
+
+
+def histogram_with_marker(values, marker=None, title="", xfmt=None, xlabel="", ref=None, ref_label=None):
+    v = pd.Series(values).dropna()
+    lo, hi = v.quantile(0.01), v.quantile(0.99)
+    v = v.clip(lo, hi)
+    fig = go.Figure(go.Histogram(x=v, nbinsx=40, marker=dict(color="#86b6ef", line=dict(color=SURFACE, width=1)),
+                                 hovertemplate="%{x}: %{y} firms<extra></extra>", name="All firms"))
+    if ref is not None:
+        fig.add_vline(x=ref, line=dict(color=MUTED, width=1.5))
+        fig.add_annotation(x=ref, y=1, yref="paper", text=ref_label or "", showarrow=False, yanchor="bottom",
+                           font=dict(color=INK2, size=11))
+    if marker is not None and np.isfinite(marker):
+        m = float(np.clip(marker, lo, hi))
+        fig.add_vline(x=m, line=dict(color=INK, width=2))
+        fig.add_annotation(x=m, y=0.92, yref="paper", text="<b>this firm</b>", showarrow=False, xanchor="left",
+                           xshift=4, font=dict(color=INK, size=11.5))
+    base(fig, height=260, title=title, legend=False, xfmt=xfmt)
+    fig.update_xaxes(title=xlabel)
+    fig.update_yaxes(title="Firms")
+    return fig
+
+
+# ------------------------------------------------------------------ backtest
+def growth_chart(monthly, cols, start_value=10000, log=True, title="Growth of $10,000",
+                 subtitle=None):
+    w = start_value * (1 + monthly[cols]).cumprod()
+    first = w.index[0] - pd.offsets.MonthEnd(1)
+    w.loc[first] = start_value
+    w = w.sort_index()
+    fig = go.Figure()
+    for c in cols:
+        fig.add_trace(go.Scatter(x=w.index, y=w[c], name=c, mode="lines",
+                                 line=dict(color=SERIES.get(c, CAT[0]), width=2.5 if c != "Universe (equal-weight)" else 2),
+                                 hovertemplate=c + ": $%{y:,.0f}<extra></extra>"))
+
+    # end-of-line value labels, nudged apart so they never overlap
+    ends = sorted(((w[c].iloc[-1], c) for c in cols), reverse=True)
+    span = np.log10(w[cols].max().max() / w[cols].min().min()) if log else (w[cols].max().max() - w[cols].min().min())
+    last_pos = None
+    for val, c in ends:
+        pos = np.log10(val) if log else val
+        if last_pos is not None and last_pos - pos < span * 0.045:
+            pos = last_pos - span * 0.045
+        last_pos = pos
+        fig.add_annotation(x=w.index[-1], y=pos, text=f"<b>${val:,.0f}</b>", showarrow=False, xanchor="left",
+                           xshift=6, font=dict(color=SERIES.get(c, INK) if c != "Universe (equal-weight)" else INK2,
+                                               size=11.5))
+    for y in sorted({d.year for d in w.index}):
+        d = pd.Timestamp(f"{y}-07-01")
+        if w.index[0] < d < w.index[-1]:
+            fig.add_vline(x=d, line=dict(color=GRID, width=1))
+    base(fig, height=460, title=title,
+         subtitle=subtitle or "Portfolios re-formed every 1 July (thin vertical lines) · log scale · dividends included",
+         yfmt="$,.0f")
+    fig.update_layout(hovermode="x unified", margin=dict(r=80))
+    if log:
+        fig.update_yaxes(type="log")
+    return fig
+
+
+def drawdown_chart(dd):
+    fig = go.Figure()
+    for c in dd.columns:
+        fig.add_trace(go.Scatter(x=dd.index, y=dd[c], name=c, mode="lines",
+                                 line=dict(color=SERIES.get(c, CAT[0]), width=2),
+                                 hovertemplate=c + ": %{y:.1%}<extra></extra>"))
+    base(fig, height=320, title="Drawdowns: how far below its previous peak",
+         subtitle="The worst point is the maximum drawdown (absolute risk, Ch 7)", yfmt=".0%")
+    fig.update_layout(hovermode="x unified")
+    return fig
+
+
+def yearly_bars(yearly, cols):
+    fig = go.Figure()
+    x = [f"Jul {L[:4]}" + ("*" if m < 12 else "") for L, m in zip(yearly["formation"], yearly["months"])]
+    for c in cols:
+        fig.add_trace(go.Bar(x=x, y=yearly[c], name=c, marker=dict(color=SERIES.get(c, CAT[0]),
+                                                                    line=dict(color=SURFACE, width=2)),
+                             hovertemplate=c + ": %{y:.1%}<extra></extra>"))
+    base(fig, height=380, title="Return in each holding year",
+         subtitle="12 months from each 1 July formation date (* = year still in progress)", yfmt=".0%")
+    fig.update_layout(barmode="group", bargap=0.25, bargroupgap=0.05, hovermode="x unified")
+    fig.add_hline(y=0, line=dict(color=AXIS, width=1))
+    return fig
+
+
+def monthly_heatmap(r, title):
+    df = pd.DataFrame({"r": r})
+    df["Year"] = df.index.year
+    df["Month"] = df.index.strftime("%b")
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    p = df.pivot(index="Year", columns="Month", values="r").reindex(columns=months)
+    lim = float(np.nanpercentile(np.abs(p.values), 95)) if np.isfinite(p.values).any() else 0.1
+    fig = go.Figure(go.Heatmap(z=p.values, x=months, y=p.index.astype(str), colorscale=DIVERGING,
+                               zmin=-lim, zmax=lim, xgap=2, ygap=2,
+                               text=[[("" if not np.isfinite(v) else f"{v:+.1%}") for v in row] for row in p.values],
+                               texttemplate="%{text}", textfont=dict(size=10.5, color=INK),
+                               colorbar=dict(tickformat=".0%", thickness=10, outlinewidth=0),
+                               hovertemplate="%{x} %{y}: %{z:.2%}<extra></extra>"))
+    base(fig, height=40 + 34 * len(p), title=title, subtitle="Monthly total return; blue = gain, red = loss",
+         legend=False)
+    fig.update_yaxes(autorange="reversed", gridcolor="rgba(0,0,0,0)")
+    return fig
+
+
+def bucket_chart(cagr, title, subtitle, xlabel):
+    n = len(cagr)
+    ramp = RAMP if n == 10 else [RAMP[i] for i in np.linspace(0, 9, n).round().astype(int)]
+    fig = go.Figure(go.Bar(x=[str(i) for i in cagr.index], y=cagr.values,
+                           marker=dict(color=ramp, line=dict(color=SURFACE, width=2)),
+                           text=[f"{v:.1%}" for v in cagr.values], textposition="outside",
+                           textfont=dict(color=INK, size=11),
+                           hovertemplate="Bucket %{x}: %{y:.1%} a year<extra></extra>"))
+    base(fig, height=340, title=title, subtitle=subtitle, legend=False, yfmt=".0%")
+    fig.update_layout(bargap=0.45)
+    fig.update_xaxes(title=xlabel)
+    fig.add_hline(y=0, line=dict(color=AXIS, width=1))
+    return fig
+
+
+def horse_race(df):
+    """Dumbbell: value (top decile) vs glamour (bottom decile) CAGR for each price ratio."""
+    d = df.sort_values("Value (top decile)")
+    fig = go.Figure()
+    for _, r in d.iterrows():
+        fig.add_trace(go.Scatter(x=[r["Glamour (bottom decile)"], r["Value (top decile)"]], y=[r["Ratio"]] * 2,
+                                 mode="lines", line=dict(color=AXIS, width=2), showlegend=False, hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=d["Glamour (bottom decile)"], y=d["Ratio"], mode="markers", name="Glamour (most expensive 10%)",
+                             marker=dict(color="#eb6834", size=12, line=dict(color=SURFACE, width=2)),
+                             hovertemplate="%{y}<br>Glamour: %{x:.1%} a year<extra></extra>"))
+    fig.add_trace(go.Scatter(x=d["Value (top decile)"], y=d["Ratio"], mode="markers+text", name="Value (cheapest 10%)",
+                             text=[f"{v:.1%}" for v in d["Value (top decile)"]],
+                             textposition=["middle right" if v >= g else "middle left"
+                                           for v, g in zip(d["Value (top decile)"], d["Glamour (bottom decile)"])],
+                             textfont=dict(color=INK, size=11),
+                             marker=dict(color="#2a78d6", size=12, line=dict(color=SURFACE, width=2)),
+                             hovertemplate="%{y}<br>Value: %{x:.1%} a year<extra></extra>"))
+    base(fig, height=90 + 46 * len(d), title="The price-ratio horse race (Ch 7)",
+         subtitle="Annual return of the cheapest vs most expensive 10% on each ratio, equal-weighted",
+         xfmt=".0%")
+    fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=INK))
+    fig.update_xaxes(showgrid=True, gridcolor=GRID, title="Compound annual return")
+    return fig
+
+
+# ------------------------------------------------------------------ company
+def percentile_profile(items):
+    """items: list of (label, percentile 0-1, display value, group)."""
+    items = [i for i in items if i[1] is not None and np.isfinite(i[1])][::-1]
+    labels = [i[0] for i in items]
+    vals = [100 * i[1] for i in items]
+    colors = ["#0ca30c" if v >= 70 else "#d03b3b" if v <= 30 else "#86b6ef" for v in vals]
+    fig = go.Figure()
+    fig.add_trace(go.Bar(y=labels, x=vals, orientation="h", marker=dict(color=colors, line=dict(color=SURFACE, width=2)),
+                         customdata=[i[2] for i in items],
+                         text=[i[2] for i in items], textposition="outside", textfont=dict(color=INK2, size=11),
+                         hovertemplate="%{y}<br>Better than %{x:.0f}% of firms · value %{customdata}<extra></extra>"))
+    fig.add_vline(x=50, line=dict(color=MUTED, width=1))
+    base(fig, height=60 + 30 * len(items), title="Scorecard vs every screened firm",
+         subtitle="Bar = percentile where 100 is best for an investor; green ≥ 70, red ≤ 30; label = actual value",
+         legend=False)
+    fig.update_xaxes(range=[0, 118], showgrid=True, gridcolor=GRID, title="Percentile (100 = best)",
+                     tickvals=[0, 25, 50, 75, 100])
+    fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=INK))
+    fig.update_layout(bargap=0.3)
+    return fig
+
+
+def contribution_chart(parts, total_label, thresholds=None, title="", subtitle=""):
+    """Waterfall of components adding up to a score (Altman Z, Beneish M)."""
+    names = [p[0] for p in parts] + [total_label]
+    vals = [p[1] for p in parts]
+    fig = go.Figure(go.Waterfall(
+        x=names, y=vals + [None], measure=["relative"] * len(parts) + ["total"],
+        increasing=dict(marker=dict(color="#86b6ef")), decreasing=dict(marker=dict(color="#e88a8a")),
+        totals=dict(marker=dict(color="#2a78d6")), connector=dict(line=dict(color=AXIS, width=1)),
+        text=[f"{v:+.2f}" for v in vals] + [f"{sum(vals):.2f}"], textposition="outside",
+        textfont=dict(color=INK, size=11), hovertemplate="%{x}: %{y:.2f}<extra></extra>"))
+    for val, lab, col in (thresholds or []):
+        fig.add_hline(y=val, line=dict(color=col, width=1.5))
+        fig.add_annotation(x=0, xref="paper", y=val, text=f"<b>{lab}</b>", showarrow=False, xanchor="left",
+                           yanchor="bottom", bgcolor="rgba(252,252,251,0.85)", font=dict(color=col, size=11))
+    base(fig, height=360, title=title, subtitle=subtitle, legend=False)
+    return fig
+
+
+def index_bars(comp, title, subtitle, neutral=1.0):
+    """Beneish-style index bars around a neutral value of 1.0."""
+    names = list(comp.keys())
+    vals = [comp[k][0] for k in names]
+    warn = [comp[k][1] for k in names]
+    colors = ["#d03b3b" if w else "#86b6ef" for w in warn]
+    fig = go.Figure(go.Bar(x=names, y=vals, marker=dict(color=colors, line=dict(color=SURFACE, width=2)),
+                           text=[("n/a" if not np.isfinite(v) else f"{v:.2f}") for v in vals], textposition="outside",
+                           textfont=dict(color=INK, size=11),
+                           hovertemplate="%{x}: %{y:.2f}<extra></extra>"))
+    fig.add_hline(y=neutral, line=dict(color=MUTED, width=1.5))
+    base(fig, height=320, title=title, subtitle=subtitle, legend=False)
+    return fig
+
+
+def trend_lines(h, cols, title, subtitle, fmt="$", height=320):
+    fig = go.Figure()
+    for i, (c, lab) in enumerate(cols):
+        if c not in h or h[c].isna().all():
+            continue
+        fig.add_trace(go.Scatter(x=h["fye"], y=h[c], name=lab, mode="lines+markers",
+                                 line=dict(color=CAT[i], width=2), marker=dict(size=7, line=dict(color=SURFACE, width=1.5)),
+                                 hovertemplate=lab + ": %{y:" + (",.3s" if fmt == "$" else ".1%") + "}<extra></extra>"))
+    base(fig, height=height, title=title, subtitle=subtitle, yfmt="$.3s" if fmt == "$" else ".0%")
+    fig.update_layout(hovermode="x unified")
+    fig.add_hline(y=0, line=dict(color=AXIS, width=1))
+    return fig
+
+
+def stock_vs_market(px, bench, signals=None, title="Growth of $100: stock vs S&P 500"):
+    s = px.set_index("date")["adj_close"].dropna()
+    b = bench.set_index("date")["sp500_tr"].reindex(s.index).ffill()
+    s = 100 * s / s.iloc[0]
+    b = 100 * b / b.dropna().iloc[0]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=b.index, y=b, name="S&P 500", line=dict(color=SERIES["S&P 500"], width=2),
+                             hovertemplate="S&P 500: $%{y:.0f}<extra></extra>"))
+    fig.add_trace(go.Scatter(x=s.index, y=s, name="This stock", line=dict(color=INK, width=2.5),
+                             hovertemplate="Stock: $%{y:.0f}<extra></extra>"))
+    if signals is not None and len(signals):
+        for sig in ["BUY", "SELL", "AVOID", "HOLD"]:
+            d = signals[signals["signal"] == sig]
+            if d.empty:
+                continue
+            y = s.reindex(d["date"], method="ffill")
+            fig.add_trace(go.Scatter(x=d["date"], y=y.values, mode="markers", name=f"{SIGNAL_ICON[sig]} screen said {sig}",
+                                     marker=dict(color=SIGNAL[sig], size=13, symbol="diamond",
+                                                 line=dict(color=SURFACE, width=2)),
+                                     hovertemplate="1 Jul %{x|%Y}: screen said " + sig + "<extra></extra>"))
+    base(fig, height=380, title=title,
+         subtitle="Total return incl. dividends · diamonds = what the screen said on each 1 July (point-in-time)",
+         yfmt="$,.0f")
+    fig.update_layout(hovermode="x unified")
+    return fig
+
+
+def dupont_bars(rows):
+    """rows: list of (label, firm value, sector median, fmt)."""
+    fig = go.Figure()
+    labels = [r[0] for r in rows]
+    fig.add_trace(go.Bar(x=labels, y=[r[1] for r in rows], name="This firm", marker=dict(color=INK, line=dict(color=SURFACE, width=2)),
+                         text=[r[3].format(r[1]) if np.isfinite(r[1]) else "n/a" for r in rows], textposition="outside",
+                         textfont=dict(color=INK, size=11)))
+    fig.add_trace(go.Bar(x=labels, y=[r[2] for r in rows], name="Sector median", marker=dict(color="#86b6ef", line=dict(color=SURFACE, width=2)),
+                         text=[r[3].format(r[2]) if np.isfinite(r[2]) else "n/a" for r in rows], textposition="outside",
+                         textfont=dict(color=INK2, size=11)))
+    base(fig, height=320, title="DuPont: what drives return on equity",
+         subtitle="ROE = net margin × asset turnover × equity multiplier")
+    fig.update_layout(barmode="group", bargap=0.35)
+    return fig
