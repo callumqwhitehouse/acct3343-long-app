@@ -37,7 +37,8 @@ def render():
         f"{m['n_firms']:,} U.S. companies using the ACCT 3343 financial-statement tests, then checks whether "
         f"<b>the same rules would have worked every year since 2015</b>. Data: SEC 10-K filings "
         f"(fiscal years to {m['fye_max']:%b %Y}) and prices to {m['asof']:%d %b %Y}.",
-        tip="change a setting in the sidebar on the left. Every number, chart and backtest on every page updates.")
+        tip="change a setting in the sidebar on the left. Every number, chart and backtest on every page updates.",
+        charts_hint=False)
     _start_here()
     ui.screen_line(s)
 
@@ -65,6 +66,7 @@ def render():
     c[3].metric("Years BUY beat the S&P 500", f"{beat} of {len(yearly)}", border=True)
 
     st.subheader("Today's screen at a glance")
+    st.caption(ui.CHART_HINT)
     ui.signal_legend()
     top = pd.concat([engine.pick(cur, "BUY", 5), engine.pick(cur, "SELL", 5)])
     ui.chart(charts.value_quality_map(cur, s.cheap_cut, s.expensive_cut, highlight=top),
