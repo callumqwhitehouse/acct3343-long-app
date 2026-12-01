@@ -158,11 +158,15 @@ PLOTLY_CONFIG = {
     # Scroll wheel zooms where the mouse is; click-and-drag moves the view; double-click resets.
     "scrollZoom": True,
     "doubleClick": "reset",
-    "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d", "toggleSpikelines", "zoomIn2d", "zoomOut2d"],
+    # The mouse does the zooming and moving, so the toolbar keeps only "save as PNG".
+    "modeBarButtonsToRemove": ["zoom2d", "pan2d", "zoomIn2d", "zoomOut2d", "autoScale2d", "resetScale2d",
+                               "lasso2d", "select2d", "toggleSpikelines", "hoverClosestCartesian",
+                               "hoverCompareCartesian"],
     "toImageButtonOptions": {"format": "png", "scale": 2},
 }
 
-CHART_HINT = "🖱️ Charts: scroll to zoom · click and drag to move · double-click to reset"
+CHART_HINT = ("🖱️ **Using the charts:** hover over a point for details · scroll to zoom in and out · "
+              "click and drag to move around · double-click to reset")
 
 
 def chart(fig, table=None, note=None, key=None, **_):
