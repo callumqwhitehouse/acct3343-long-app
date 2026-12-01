@@ -187,6 +187,9 @@ def value_quality_map(df, cheap_cut, expensive_cut, highlight=None):
          subtitle="Each dot is a firm (size = market cap). Right = cheaper than more of the universe; up = higher quality.")
     fig.update_xaxes(title="Cheapness percentile (100 = cheapest)", range=[-2, 102])
     fig.update_yaxes(title="Quality percentile (franchise power + F_SCORE)", range=[-2, 106])
+    # keep scroll-zoom and drag inside the 0-100 percentile box
+    fig.update_xaxes(minallowed=-4, maxallowed=104)
+    fig.update_yaxes(minallowed=-4, maxallowed=108)
     return fig
 
 
@@ -386,7 +389,7 @@ def percentile_profile(items):
          subtitle="Bar = percentile (100 = best for an investor). Strong ≥ 70, weak ≤ 30; label = actual value",
          legend=False)
     fig.update_xaxes(range=[0, 118], showgrid=True, gridcolor=C.GRID, title="Percentile (100 = best)",
-                     tickvals=[0, 25, 50, 75, 100])
+                     tickvals=[0, 25, 50, 75, 100], minallowed=0, maxallowed=118)
     fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=C.INK))
     fig.update_layout(bargap=0.3)
     return fig
