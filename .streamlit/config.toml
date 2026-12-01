@@ -1,11 +1,11 @@
-# One dark design for everyone ("Deep Ocean"); core/skins.py adds the background, fonts and cards.
+# One dark design for everyone ("Neon Terminal"); core/skins.py adds the background, fonts and cards.
 [theme]
 base = "dark"
-primaryColor = "#2ec5ff"
-backgroundColor = "#050b16"
-secondaryBackgroundColor = "#0b1626"
-textColor = "#eef5fd"
-borderColor = "#1d2b40"
+primaryColor = "#22d3ee"
+backgroundColor = "#07090c"
+secondaryBackgroundColor = "#10161a"
+textColor = "#eef6f7"
+borderColor = "#1c2a2e"
 font = "sans serif"
 showWidgetBorder = true
 baseRadius = "0.6rem"

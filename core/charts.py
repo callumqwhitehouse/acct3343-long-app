@@ -184,10 +184,10 @@ def value_quality_map(df, cheap_cut, expensive_cut, highlight=None):
                                  hoverinfo="skip"))
     fig.add_annotation(x=(x0 + 100) / 2, y=-1, text="BUY zone", showarrow=False, yanchor="bottom",
                        font=dict(color=C.GOOD_TEXT, size=11.5))
-    fig.add_annotation(x=1, y=-1, text="← expensive (loss-makers at far left)", showarrow=False,
+    fig.add_annotation(x=1, y=-1, text="← expensive", showarrow=False,
                        font=dict(color=C.INK2, size=11.5), xanchor="left", yanchor="bottom")
-    base(fig, height=520, title="Where every company sits: cheapness vs quality",
-         subtitle="Each dot is a firm (size = market cap). Right = cheaper than more of the universe; up = higher quality.")
+    base(fig, height=460, title="Cheapness vs quality",
+         subtitle="Size = market cap · right = cheaper · up = higher quality")
     fig.update_xaxes(title="Cheapness percentile (100 = cheapest)", range=[-2, 102])
     fig.update_yaxes(title="Quality percentile (franchise power + F_SCORE)", range=[-2, 106])
     # keep scroll-zoom and drag inside the 0-100 percentile box
@@ -206,7 +206,7 @@ def funnel_chart(steps):
                            textfont=dict(color=C.INK, size=12), cliponaxis=False,
                            hovertemplate="%{y}: %{x:,} firms<extra></extra>"))
     base(fig, height=340, title="The screen as a funnel",
-         subtitle="Firms left after each step of the course process (today's data)", legend=False)
+         subtitle="Firms left after each step", legend=False)
     fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=C.INK, size=12.5))
     fig.update_xaxes(showgrid=True, gridcolor=C.GRID, range=[0, n0 * 1.25], title="Firms remaining")
     fig.update_layout(bargap=0.3)
@@ -221,7 +221,7 @@ def sector_signals(df):
         fig.add_trace(go.Bar(y=order, x=c.values, orientation="h", name=f"{C.SIGNAL_ICON[sig]} {sig}",
                              marker=dict(color=C.SIGNAL[sig], line=dict(color=C.SURFACE, width=2)),
                              hovertemplate="%{y}: %{x} " + sig + "<extra></extra>"))
-    base(fig, height=420, title="Signals by sector", subtitle="Number of candidates in each sector")
+    base(fig, height=360, title="Signals by sector")
     fig.update_layout(barmode="stack", bargap=0.35)
     fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=C.INK))
     fig.update_xaxes(showgrid=True, gridcolor=C.GRID, title="Firms")
@@ -279,8 +279,8 @@ def growth_chart(monthly, cols, start_value=10000, log=True, title="Growth of $1
         d = pd.Timestamp(f"{y}-07-01")
         if w.index[0] < d < w.index[-1]:
             fig.add_vline(x=d, line=dict(color=C.GRID, width=1))
-    base(fig, height=460, title=title,
-         subtitle=subtitle or "Portfolios re-formed every 1 July (thin vertical lines) · log scale · dividends included",
+    base(fig, height=400, title=title,
+         subtitle=subtitle or "Re-formed every 1 July · log scale · dividends included",
          yfmt="$,.0f")
     fig.update_layout(hovermode="x unified", margin=dict(r=80))
     if log:
@@ -296,7 +296,7 @@ def drawdown_chart(dd):
                                  line=dict(color=C.SERIES.get(c, C.CAT[0]), width=2, dash=DASH.get(c, "solid")),
                                  hovertemplate=c + ": %{y:.1%}<extra></extra>"))
     base(fig, height=320, title="Drawdowns: how far below its previous peak",
-         subtitle="The worst point is the maximum drawdown (absolute risk)", yfmt=".0%")
+         subtitle="Lowest point = maximum drawdown", yfmt=".0%")
     fig.update_layout(hovermode="x unified")
     bound_time_axis(fig, dd.index[0], dd.index[-1], pad_months=2)
     return fig
@@ -310,7 +310,7 @@ def yearly_bars(yearly, cols):
                                                                     line=dict(color=C.SURFACE, width=2)),
                              hovertemplate=c + ": %{y:.1%}<extra></extra>"))
     base(fig, height=380, title="Return in each holding year",
-         subtitle="12 months from each 1 July formation date (* = year still in progress)", yfmt=".0%")
+         subtitle="* = year in progress", yfmt=".0%")
     fig.update_layout(barmode="group", bargap=0.25, bargroupgap=0.05, hovermode="x unified")
     fig.add_hline(y=0, line=dict(color=C.AXIS, width=1))
     return fig
@@ -329,7 +329,7 @@ def monthly_heatmap(r, title):
                                texttemplate="%{text}", textfont=dict(size=10.5, color=C.INK),
                                colorbar=dict(tickformat=".0%", thickness=10, outlinewidth=0),
                                hovertemplate="%{x} %{y}: %{z:.2%}<extra></extra>"))
-    base(fig, height=40 + 34 * len(p), title=title, subtitle="Monthly total return; blue = gain, red = loss",
+    base(fig, height=40 + 34 * len(p), title=title, subtitle="Blue = gain · red = loss",
          legend=False)
     fig.update_yaxes(autorange="reversed", gridcolor="rgba(0,0,0,0)")
     return fig
@@ -368,7 +368,7 @@ def horse_race(df):
                              marker=dict(color=C.BLUE, size=12, line=dict(color=C.SURFACE, width=2)),
                              hovertemplate="%{y}<br>Value: %{x:.1%} a year<extra></extra>"))
     base(fig, height=90 + 46 * len(d), title="The price-ratio horse race",
-         subtitle="Annual return of the cheapest vs most expensive 10% on each ratio, equal-weighted",
+         subtitle="Cheapest vs most expensive 10% on each ratio",
          xfmt=".0%")
     fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=C.INK))
     fig.update_xaxes(showgrid=True, gridcolor=C.GRID, title="Compound annual return")
@@ -389,7 +389,7 @@ def percentile_profile(items):
                          hovertemplate="%{y}<br>Better than %{x:.0f}% of firms · value %{customdata}<extra></extra>"))
     fig.add_vline(x=50, line=dict(color=C.MUTED, width=1))
     base(fig, height=60 + 30 * len(items), title="Scorecard vs every screened firm",
-         subtitle="Bar = percentile (100 = best for an investor). Strong ≥ 70, weak ≤ 30; label = actual value",
+         subtitle="100 = best · label = actual value",
          legend=False)
     fig.update_xaxes(range=[0, 118], showgrid=True, gridcolor=C.GRID, title="Percentile (100 = best)",
                      tickvals=[0, 25, 50, 75, 100], minallowed=0, maxallowed=118)
@@ -467,7 +467,7 @@ def stock_vs_market(px, bench, signals=None, title="Growth of $100: stock vs S&P
                                                  line=dict(color=C.SURFACE, width=2)),
                                      hovertemplate="1 Jul %{x|%Y}: screen said " + sig + "<extra></extra>"))
     base(fig, height=380, title=title,
-         subtitle="Total return incl. dividends · markers (▲ BUY ▼ SELL ◆ AVOID ● HOLD) = what the screen said each 1 July",
+         subtitle="Markers = the screen's verdict each 1 July",
          yfmt="$,.0f")
     fig.update_layout(hovermode="x unified")
     bound_time_axis(fig, s.index[0], s.index[-1], pad_months=2)

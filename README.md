@@ -18,8 +18,8 @@ backtests the same rules every 1 July from 2015 to 2026.
 
 ## Design
 
-One dark "Deep Ocean" design for everyone (navy gradient, electric-blue accents, slow-moving light
-waves, Manrope + IBM Plex Mono), defined in `core/skins.py` with the matching theme in
+One dark "Neon Terminal" design for everyone (near-black with slow teal/cyan glows, cyan gradient
+title, Inter + JetBrains Mono), defined in `core/skins.py` with the matching theme in
 `.streamlit/config.toml`. Colorblind-friendly colours and larger text are available in the sidebar.
 
 ## Run locally

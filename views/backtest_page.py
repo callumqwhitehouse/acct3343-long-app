@@ -17,28 +17,19 @@ SIGNAL_SORTS = {
 
 def render():
     s = common.settings()
-    ui.page_header("📈 Backtest: would these rules have worked?",
-                   "Your sidebar rules are applied on <b>every 1 July from 2015 to 2026</b>, using only the 10-Ks "
-                   "already filed by that date. Each portfolio is held for 12 months, equal-weighted, with dividends "
-                   "reinvested, and compared with the market.",
-                   tip="change a sidebar setting and watch the growth chart and scorecard below update.")
+    ui.page_header("📈 Backtest", "Your sidebar rules, applied every 1 July since 2015 using only data available "
+                   "then, held 12 months.")
     ui.screen_line(s)
-    st.markdown(
-        "<div class='clock'><div class='step'><b>1 · READ</b>Latest 10-K filed before 1 July</div><div class='arrow'>→</div>"
-        "<div class='step'><b>2 · RANK</b>Apply your sidebar screen to that year's universe</div><div class='arrow'>→</div>"
-        "<div class='step'><b>3 · BUY / SHORT</b>Equal weights on 1 July</div><div class='arrow'>→</div>"
-        "<div class='step'><b>4 · TEST</b>Measure the next 12 months vs the S&P 500</div></div>",
-        unsafe_allow_html=True)
 
-    a, b, c = st.columns([1.3, 1, 1])
-    size = a.radio("Portfolio size", ["Every candidate", "Top 10", "Top 25", "Top 50"], horizontal=True,
-                   help="Top N uses the Top ideas ranking on each formation date.")
+    a, b, c = st.columns([1.1, 1.6, 0.9], vertical_alignment="bottom")
+    size = a.selectbox("Portfolio size", ["Every candidate", "Top 10", "Top 25", "Top 50"],
+                       help="Top N uses the Top ideas ranking on each formation date.")
     top_n = {"Every candidate": 0, "Top 10": 10, "Top 25": 25, "Top 50": 50}[size]
-    log = b.toggle("Log scale", value=True)
-    show_univ = c.toggle("Show equal-weight universe", value=True, help="Every screened firm, equal-weighted: the like-for-like benchmark for equal-weighted portfolios.")
     monthly, yearly = common.bt(top_n=top_n)
     yrs = sorted({d.year for d in monthly.index})
-    rng = st.select_slider("Period", options=yrs, value=(yrs[0], yrs[-1]))
+    rng = b.select_slider("Period", options=yrs, value=(yrs[0], yrs[-1]))
+    log = c.toggle("Log scale", value=True)
+    show_univ = c.toggle("All firms line", value=True, help="Every screened firm, equal-weighted: the fair benchmark.")
     mm = monthly[(monthly.index.year >= rng[0]) & (monthly.index.year <= rng[1])]
     yy = yearly[yearly["formation"].str[:4].astype(int).between(rng[0], rng[1])]
 
@@ -59,20 +50,10 @@ def render():
 
     ui.chart(charts.growth_chart(mm, [c_ for c_ in cols if c_ != "Long BUY / short SELL"], log=log),
                     width="stretch")
-    w = (1 + mm[["BUY", "SELL", "S&P 500"]]).prod()
-    better = stt.loc["CAGR", "BUY"] > stt.loc["CAGR", "S&P 500"]
-    ui.takeaway(
-        f"From {mm.index[0]:%b %Y} to {mm.index[-1]:%b %Y} the BUY portfolio turned $10,000 into "
-        f"<b>${10000 * w['BUY']:,.0f}</b> vs ${10000 * w['S&P 500']:,.0f} for the S&P 500 — "
-        f"{'beating' if better else 'trailing'} the index by {abs(stt.loc['CAGR', 'BUY'] - stt.loc['CAGR', 'S&P 500']) * 100:.1f} "
-        f"points a year, and {'beating' if stt.loc['CAGR', 'BUY'] > uni else 'trailing'} the equal-weighted universe "
-        f"({ui.pct(uni)} a year), its like-for-like benchmark. The SELL basket returned {ui.pct(stt.loc['CAGR', 'SELL'])} a year, "
-        f"{'so shorting it added value' if stt.loc['CAGR', 'SELL'] < stt.loc['CAGR', 'S&P 500'] else 'so shorting it would have hurt'}.")
-
     st.markdown("#### Performance scorecard")
     show = common.fmt_table(stt, cols)
     show.index.name = "Measure"
-    st.dataframe(show, width="stretch", height=460)
+    st.dataframe(show, width="stretch", height=35 * (len(show) + 1) + 3)
     with st.expander("What do these measures mean?"):
         st.markdown(
             "- **CAGR** — the constant yearly growth rate from start to end value: (end / start)^(1/years) − 1.\n"
@@ -98,9 +79,8 @@ def render():
                                     for c_ in ["BUY", "SELL", "S&P 500", "BUY − S&P", "Long/short"]})
         beat = (yy["BUY"] > yy["S&P 500"]).sum()
         shorts = (yy["SELL"] < yy["S&P 500"]).sum()
-        ui.takeaway(f"BUY beat the S&P 500 in <b>{beat} of {len(yy)}</b> holding years; the SELL basket lagged the "
-                    f"index (a winning short) in <b>{shorts} of {len(yy)}</b>. Consistency across years matters more "
-                    f"than one big year: would it work again?")
+        ui.takeaway(f"BUY beat the S&P 500 in <b>{beat} of {len(yy)}</b> years; SELL lagged it in "
+                    f"<b>{shorts} of {len(yy)}</b>.")
     with t2:
         _dd = backtest.drawdowns(mm, ["BUY", "SELL", "S&P 500"])
         ui.chart(charts.drawdown_chart(_dd), table=_dd.min().rename("Worst drawdown").round(3).reset_index()
@@ -131,8 +111,7 @@ def render():
                             width="stretch")
             spread = cagr.iloc[-1] - cagr.iloc[0]
             mono = np.corrcoef(np.arange(len(cagr)), cagr.values)[0, 1]
-            ui.takeaway(f"Highest bucket minus lowest: <b>{spread * 100:+.1f} points a year</b>. Correlation "
-                        f"between bucket number and return: {mono:+.2f} (close to ±1 = the signal sorts returns cleanly).")
+            ui.takeaway(f"Top bucket minus bottom: <b>{spread * 100:+.1f} pts a year</b>.")
     with t5:
         sc = common.scored_all()
         sc = sc[sc["formation"] != "current"]
@@ -147,16 +126,12 @@ def render():
                          "Spread": cg.iloc[-1] - cg.iloc[0]})
         hr = pd.DataFrame(rows)
         if len(hr):
-            ui.chart(charts.horse_race(hr), width="stretch")
+            ui.chart(charts.horse_race(hr), table=hr.sort_values("Spread", ascending=False).round(4))
             win = hr.sort_values("Value (top decile)").iloc[-1]
-            ui.takeaway(f"In this universe and period the winning ratio was <b>{win['Ratio']}</b> "
-                        f"({ui.pct(win['Value (top decile)'])} a year for the cheapest decile). In the Quantitative Value "
-                        f"study of 1964–2011, EBIT/TEV won the race.")
-            st.dataframe(hr.sort_values("Spread", ascending=False), hide_index=True, width="stretch",
-                         column_config={c_: st.column_config.NumberColumn(format="percent")
-                                        for c_ in ["Value (top decile)", "Glamour (bottom decile)", "Spread"]})
+            ui.takeaway(f"Best ratio here: <b>{win['Ratio']}</b> ({ui.pct(win['Value (top decile)'])}/yr for the "
+                        f"cheapest 10%).")
 
-    st.markdown("#### Robustness: is it one lucky stretch?")
+    st.markdown("#### First half vs second half")
     mid = (rng[0] + rng[1]) // 2
     halves = []
     for lab, sel in ((f"{rng[0]}–{mid}", mm.index.year <= mid), (f"{mid + 1}–{rng[1]}", mm.index.year > mid)):
@@ -171,8 +146,5 @@ def render():
                      column_config={c_: st.column_config.NumberColumn(format="percent")
                                     for c_ in ["BUY CAGR", "SELL CAGR", "S&P 500 CAGR"]} |
                                    {c_: st.column_config.NumberColumn(format="%.2f") for c_ in ["BUY Sharpe", "S&P Sharpe"]})
-    ui.warn("<b>Read with care.</b> (1) <i>Survivorship bias:</i> the firm list comes from companies listed today, so "
-            "firms that went bankrupt or were acquired before 2026 are missing — this flatters cheap and distressed "
-            "stocks most. (2) Short interest and insider data exist only for today, so those filters are not applied "
-            "historically. (3) 11 years is a short sample and value has had decade-long droughts, and a great "
-            "historical fit can be pure coincidence. (4) No trading costs or short-borrow fees.")
+    ui.warn("Caveats: firms delisted before 2026 are missing (survivorship bias), short-interest and insider data "
+            "exist only for today, trading costs are ignored, and 11 years is a short sample.")

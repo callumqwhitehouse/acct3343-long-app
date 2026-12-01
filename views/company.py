@@ -46,32 +46,28 @@ def render():
         b = engine.pick(cur, "BUY", 1)
         default = b["ticker"].iloc[0] if len(b) else tick[0]
     lab = dict(zip(opts["ticker"], opts["ticker"] + " · " + opts["name"] + "  (" + opts["signal"] + ")"))
-    t = st.selectbox("Choose a company (type to search)", tick, index=tick.index(default), format_func=lambda x: lab[x])
+    t = st.selectbox("Company (type to search)", tick, index=tick.index(default), format_func=lambda x: lab[x])
     st.session_state["company_ticker"] = t
     r = cur[cur["ticker"] == t].iloc[0]
     med = common.medians(cur)
     sec = cur[cur["sector"] == r["sector"]]
 
     st.markdown(f"## {r['name']} ({t})")
-    st.markdown(f"{ui.badge(r['signal'])} &nbsp;<span class='small'>{r['sector']} · {r.get('sic_desc') or ''} · "
-                f"{r.get('exchange') or ''} · latest 10-K: fiscal year ended {r['fye']:%d %b %Y}, filed "
-                f"{r['filed']:%d %b %Y}</span>", unsafe_allow_html=True)
-    c = st.columns(6)
-    c[0].metric("Market cap", charts.money(r["mcap"]), border=True)
-    c[1].metric("EBIT / TEV", ui.pct(r["ebit_tev"]), border=True,
-                help=f"Universe median {ui.pct(med['ebit_tev'])}")
-    c[2].metric("F_SCORE", help=ui.GLOSSARY["F_SCORE"], value=f"{ui.num(r['f_score'], 0)}/9", border=True)
-    c[3].metric("Altman Z", help=ui.GLOSSARY["Altman Z"], value=ui.num(r["altman_z"]), border=True)
-    c[4].metric("Beneish M", help=ui.GLOSSARY["M-score"], value=ui.num(r["m_score"]), border=True)
-    c[5].metric("Red flags", help=ui.GLOSSARY["Red flags"], value=int(r["red_flags"]), border=True)
+    st.markdown(f"{ui.badge(r['signal'])} &nbsp;<span class='small'>{r['sector']} · {r.get('exchange') or ''} · "
+                f"10-K for FY {r['fye']:%b %Y}</span>", unsafe_allow_html=True)
+    st.markdown(f"<span class='chip'>Market cap {charts.money(r['mcap'])}</span>"
+                f"<span class='chip'>EBIT/TEV {ui.pct(r['ebit_tev'])}</span>"
+                f"<span class='chip'>F_SCORE {ui.num(r['f_score'], 0)}/9</span>"
+                f"<span class='chip'>Altman Z {ui.num(r['altman_z'])}</span>"
+                f"<span class='chip'>M-score {ui.num(r['m_score'])}</span>"
+                f"<span class='chip'>Red flags {int(r['red_flags'])}</span>", unsafe_allow_html=True)
     if r["signal"] in ("BUY", "SELL"):
         with st.container(border=True):
-            for line in ui.thesis(r, med, r["signal"]):
-                st.markdown("- " + line)
+            st.markdown("\n".join("- " + line for line in ui.thesis(r, med, r["signal"])))
     elif r["signal"] == "AVOID":
-        ui.warn("Cheap on price, but it failed the manipulation or distress tests, so the screen treats it as a "
-                "possible value trap.")
+        ui.warn("Cheap, but failed a manipulation or distress test: a possible value trap.")
 
+    st.caption(ui.CHART_HINT)
     tabs = st.tabs(["Scorecard", "Earnings quality", "Distress", "Quality & DuPont", "Financial history",
                     "Price & signal history", "Point-in-time walkthrough"])
 
@@ -152,9 +148,6 @@ def render():
                     help=f"Riskier than {r['pfd_risk']:.0%} of firms")
         c[1].metric("Ohlson O-score probability", ui.pct(r["o_prob"], 0))
         c[2].metric("Liabilities / assets", ui.pct(r["liab_assets"], 0))
-        ui.takeaway("Three independent distress models: Altman uses accounting ratios plus market value; Ohlson adds "
-                    "size and recent losses; PFD (Campbell, Hilscher & Szilagyi, used in Quantitative Value) adds "
-                    "stock-market information: past excess return, volatility and price.")
 
     # ---------------- quality & dupont
     with tabs[3]:
@@ -174,8 +167,7 @@ def render():
             })
             st.dataframe(fp, hide_index=True, width="stretch",
                          column_config={"Percentile": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1)})
-            st.caption("Franchise power = average percentile of ROA, ROC, FCF/assets and the better of margin growth "
-                       "or stability.")
+            st.caption("Franchise power = average of these percentiles.")
         rows = [("ROE", r["roe"], sec["roe"].median(), "{:.1%}"),
                 ("Net margin", r["dp_margin"], sec["dp_margin"].median(), "{:.1%}"),
                 ("Asset turnover", r["dp_turnover"], sec["dp_turnover"].median(), "{:.2f}×"),
@@ -251,8 +243,7 @@ def render():
             st.dataframe(tb, hide_index=True, width="stretch",
                          column_config={k: st.column_config.NumberColumn(format="percent")
                                         for k in ["Cheapness", "Quality", "Next 12m return", "S&P 500", "vs S&P 500"]})
-            st.caption("Each row uses only the 10-K data filed before that 1 July. Years missing = the firm was below "
-                       "the size floor, outside the selected sectors, or lacked a recent 10-K.")
+            st.caption("Each row uses only 10-Ks filed before that 1 July. Missing years: firm not in that year's screen.")
 
     # ---------------- point-in-time walkthrough
     with tabs[6]:
@@ -291,5 +282,3 @@ def render():
             c[0].metric("Stock return, next 12 months", ui.pct(fr))
             c[1].metric("S&P 500, same dates", ui.pct(spr))
             c[2].metric("Difference", f"{(fr - spr) * 100:+.1f} pts" if np.isfinite(fr) else "n/a")
-            ui.takeaway("A backtest is credible only if the rule could have been followed on that date: the decision "
-                        "uses the 10-K already filed, and returns are measured afterwards.")

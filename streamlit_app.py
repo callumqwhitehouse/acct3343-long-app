@@ -13,7 +13,7 @@ from views import overview, ideas, screener, company, backtest_page, lab, method
 feats = data.features()
 sectors = sorted(feats["sector"].dropna().unique())
 st.session_state["settings"] = ui.sidebar(sectors)
-# One design for everyone: the "Deep Ocean" dark skin (see core/skins.py)
+# One design for everyone: the "Neon Terminal" dark skin (see core/skins.py)
 _skin = skins.active()
 _cvd, _large = st.session_state.get("ui_cvd", False), st.session_state.get("ui_large", False)
 charts.use_theme("dark", cvd=_cvd, large=_large, skin=_skin)

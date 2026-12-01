@@ -37,11 +37,13 @@ a:focus-visible, button:focus-visible, [role="tab"]:focus-visible, input:focus-v
   outline-offset: 2px; }
 .page-tip { color: var(--ink2); font-size: 0.92rem; margin: -0.3rem 0 0.8rem 0; }
 .page-tip b { color: var(--ink); }
-.screen-line { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 12px;
-  color: var(--ink2); font-size: 0.86rem; margin: 0 0 1rem 0; }
+.screen-line { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 4px 12px;
+  color: var(--ink2); font-size: 0.8rem; margin: 0 0 .8rem 0; display: inline-block; }
 .legend-row { display:flex; flex-wrap: wrap; gap: 14px; margin: 0.2rem 0 0.8rem 0; color: var(--ink2); font-size: 0.9rem; }
 .legend-row span b { color: var(--ink); }
-.block-container { padding-top: 3.2rem; padding-bottom: 3rem; max-width: 1280px; }
+.block-container { padding-top: 2.2rem; padding-bottom: 2rem; max-width: 1280px; }
+h1 { margin-bottom: 0 !important; padding-bottom: .2rem !important; }
+div[data-testid='stCaptionContainer'] { margin-bottom: -.4rem; }
 h1 { font-weight: 750 !important; letter-spacing: -0.02em; }
 h2, h3 { letter-spacing: -0.01em; }
 div[data-testid="stMetric"] { background: var(--card); }
@@ -133,14 +135,12 @@ def page_header(title, lede, tip=None, charts_hint=True):
     """Consistent page top: title, one-sentence purpose, what to try first, and how charts respond."""
     st.title(title)
     st.markdown(f"<div class='lede'>{lede}</div>", unsafe_allow_html=True)
-    if tip:
-        st.markdown(f"<div class='page-tip'>👉 <b>Try this:</b> {tip}</div>", unsafe_allow_html=True)
     if charts_hint:
         st.caption(CHART_HINT)
 
 
 def screen_line(s):
-    st.markdown(f"<div class='screen-line'>🎛️ <b>Current screen:</b> {settings_summary(s)}</div>",
+    st.markdown(f"<div class='screen-line'>🎛️ {settings_summary(s)}</div>",
                 unsafe_allow_html=True)
 
 
@@ -165,8 +165,7 @@ PLOTLY_CONFIG = {
     "toImageButtonOptions": {"format": "png", "scale": 2},
 }
 
-CHART_HINT = ("🖱️ **Using the charts:** hover over a point for details · scroll to zoom in and out · "
-              "click and drag to move around · double-click to reset")
+CHART_HINT = "🖱️ Hover for details · scroll to zoom · drag to move · double-click to reset"
 
 
 def chart(fig, table=None, note=None, key=None, **_):
@@ -259,7 +258,6 @@ def sidebar(all_sectors):
 
     with st.sidebar:
         st.markdown("### 🎛️ Screen controls")
-        st.caption("Every page (ideas, charts and the 10-year backtest) updates as soon as you change these.")
         st.selectbox("Start from a preset", list(engine.PRESETS), key="w_preset", on_change=on_preset,
                      help="A preset sets every control. Then fine-tune anything.")
         advanced = st.toggle("Show every control (all 5 course steps)", key="ui_advanced",
@@ -342,8 +340,6 @@ def sidebar(all_sectors):
                       help="BUY becomes blue and SELL orange instead of green and red. Shapes (▲ BUY, ▼ SELL, "
                            "◆ AVOID) are always used as well, so color is never the only cue.")
             st.toggle("Larger text", key="ui_large")
-            st.caption("Every chart has a "
-                       "“Show the numbers” table underneath for screen readers and exact values.")
 
     for k in list(ss["cfg"]):
         if "w_" + k in ss:
@@ -365,66 +361,53 @@ def settings_summary(s):
     """One readable line describing the active screen."""
     vm = "composite" if s.value_measure == "composite" else engine.VALUE_RATIOS[s.value_measure].split(" (")[0]
     parts = [
-        f"Firms ≥ ${s.min_mcap_b:g}B",
-        f"{len(s.sectors)} sectors" if s.sectors else "all sectors",
-        f"value measure: {vm}",
-        f"BUY = cheapest {s.cheap_cut:.0%} · top {s.quality_keep:.0%} quality · F_SCORE ≥ {s.min_fscore}",
-        f"SELL = priciest {s.expensive_cut:.0%} of profitable firms + {s.min_red_flags}+ red flags",
+        f"≥ ${s.min_mcap_b:g}B",
+        vm,
+        f"BUY: cheapest {s.cheap_cut:.0%}, F_SCORE ≥ {s.min_fscore}",
+        f"SELL: priciest {s.expensive_cut:.0%}, {s.min_red_flags}+ red flags",
     ]
     return " · ".join(parts)
 
 
 # ------------------------------------------------------------------ written analysis
 def thesis(r, med, side):
-    """Number-backed bullet points for one company."""
+    """Three or four short, number-backed points that don't repeat the headline chips."""
     out = []
     ev = r["ebit_tev"]
     mult = (1 / ev) if np.isfinite(ev) and ev > 0 else np.nan
     if side == "BUY":
-        out.append(f"**Cheap:** cheaper than {r['cheap_pct']:.0%} of screened firms. EBIT/TEV {pct(ev)} vs a "
-                   f"{pct(med['ebit_tev'])} median" + (f" — about {mult:.0f}× operating profit." if np.isfinite(mult) else "."))
+        out.append(f"**Cheap:** cheaper than {r['cheap_pct']:.0%} of firms"
+                   + (f", about {mult:.0f}× operating profit." if np.isfinite(mult) else "."))
         fp = r.get("franchise_pct")
-        q = f"**Quality:** F_SCORE {r['f_score']:.0f}/9"
         if np.isfinite(fp):
-            q += f"; franchise power better than {fp:.0%} of firms (8-yr ROA {pct(r['roa8'])})"
-        q += f"; gross profits/assets {num(r['gpa'])} vs {num(med['gpa'])} median."
-        out.append(q)
-        out.append(f"**Earnings quality:** STA {pct(r['sta'])} "
-                   f"({'cash flow above earnings' if r['sta'] < 0 else 'earnings above cash flow'}); "
-                   f"Beneish M {num(r['m_score'])} (warning above −1.78); C-score {num(r['c_score'], 0)}/6.")
-        z = r["altman_z"]
-        zone = "safe" if z > 2.99 else "grey" if z >= 1.81 else "distress"
-        out.append(f"**Balance sheet:** Altman Z {num(z)} ({zone} zone); probability of distress lower than "
-                   f"{1 - r['pfd_risk']:.0%} of screened firms.")
+            out.append(f"**Quality:** franchise power beats {fp:.0%} of firms (8-yr ROA {pct(r['roa8'])}).")
+        out.append(f"**Clean books:** {'cash flow exceeds earnings' if r['sta'] < 0 else 'earnings exceed cash flow'} "
+                   f"(STA {pct(r['sta'])}); C-score {num(r['c_score'], 0)}/6.")
         sig = []
         if np.isfinite(r.get("buyback_yield", np.nan)) and r["buyback_yield"] > 0.01:
-            sig.append(f"net buybacks of {pct(r['buyback_yield'])} of market cap")
+            sig.append(f"buybacks {pct(r['buyback_yield'])} of market cap")
         if np.isfinite(r.get("insider_net_shares", np.nan)) and r["insider_net_shares"] > 0:
-            sig.append("insiders were net buyers over 6 months")
+            sig.append("insiders buying")
         if r.get("activist_13d", 0) and r["activist_13d"] > 0:
-            sig.append(f"{int(r['activist_13d'])} Schedule 13D (activist) filing(s) in the past year")
-        if sig:
-            out.append("**Signals:** " + "; ".join(sig) + ".")
+            sig.append("activist (13D) filing")
+        z = r["altman_z"]
         risks = []
-        if zone != "safe":
-            risks.append(f"Altman Z in the {zone} zone")
+        if np.isfinite(z) and z < 2.99:
+            risks.append(f"Altman Z in the {'grey' if z >= 1.81 else 'distress'} zone")
         if np.isfinite(r.get("sales_growth", np.nan)) and r["sales_growth"] < -0.05:
-            risks.append(f"sales fell {pct(-r['sales_growth'], 0)} last year")
-        risks.append("cheap stocks can stay cheap; check the latest quarter for one-offs")
-        out.append("**Risks:** " + "; ".join(risks) + ".")
+            risks.append(f"sales down {pct(-r['sales_growth'], 0)}")
+        if sig:
+            out.append("**Signals:** " + ", ".join(sig) + ".")
+        if risks:
+            out.append("**Watch:** " + ", ".join(risks) + ".")
     else:
         flags = [engine.RED_FLAGS[k] for k in engine.RED_FLAGS if bool(r.get(k)) is True]
         if r["ebit"] <= 0:
-            out.append(f"**Priced on hope:** operating loss of {money(-r['ebit'])} last year, yet valued at {money(r['mcap'])}.")
+            out.append(f"**Priced on hope:** {money(-r['ebit'])} operating loss, valued at {money(r['mcap'])}.")
         else:
-            out.append(f"**Expensive:** pricier than {1 - r['exp_pct']:.0%} of profitable screened firms. EBIT/TEV {pct(ev)} vs "
-                       f"{pct(med['ebit_tev'])} median" + (f" — about {mult:.0f}× operating profit." if np.isfinite(mult) else "."))
-        out.append(f"**Red flags ({len(flags)}):** " + "; ".join(flags) + ".")
-        out.append(f"**Detail:** STA {pct(r['sta'])}, SNOA {pct(r['snoa'], 0)}, M-score {num(r['m_score'])}, "
-                   f"F_SCORE {num(r['f_score'], 0)}/9, Altman Z {num(r['altman_z'])}, FCF {money(r['fcf'])}.")
-        risks = []
+            out.append(f"**Expensive:** pricier than {1 - r['exp_pct']:.0%} of profitable firms"
+                       + (f", about {mult:.0f}× operating profit." if np.isfinite(mult) else "."))
+        out.append("**Red flags:** " + "; ".join(f.split(" (")[0] for f in flags) + ".")
         if np.isfinite(r.get("sales_growth", np.nan)) and r["sales_growth"] > 0.25:
-            risks.append(f"sales grew {pct(r['sales_growth'], 0)} — it may grow into the price")
-        risks.append("expensive stocks can keep rising and a short's loss is unlimited, so size positions small")
-        out.append("**Risks to the short:** " + "; ".join(risks) + ".")
+            out.append(f"**Watch:** sales grew {pct(r['sales_growth'], 0)}; it may grow into its price.")
     return out

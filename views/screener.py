@@ -43,31 +43,26 @@ def _signal_box(df, metric):
 def _step_table(cur):
     n = len(cur)
     rows = [
-        ("Step 1 · Manipulation", "Worst COMBOACCRUAL (STA + SNOA)", int(cur["fail_accruals"].sum())),
-        ("Step 1 · Manipulation", "Beneish M-score above threshold", int(cur["fail_mscore"].sum())),
-        ("Step 1 · Manipulation", "Montier C-score too high", int(cur["fail_cscore"].sum())),
-        ("Step 2 · Distress", "Highest probability of distress (PFD)", int(cur["fail_pfd"].sum())),
-        ("Step 2 · Distress", "Altman Z below floor", int(cur["fail_altman"].sum())),
-        ("Step 2 · Distress", "Ohlson O-score probability too high", int(cur["fail_ohlson"].sum())),
-        ("Step 3 · Value", "Not in the cheapest group", int((~cur["is_cheap"]).sum())),
-        ("Step 4 · Quality", "Cheap & clean but low quality / F_SCORE", int((cur["is_cheap"] & ~cur["fail_manip"] &
+        ("1", "Worst COMBOACCRUAL (STA + SNOA)", int(cur["fail_accruals"].sum())),
+        ("1", "Beneish M-score above threshold", int(cur["fail_mscore"].sum())),
+        ("1", "Montier C-score too high", int(cur["fail_cscore"].sum())),
+        ("2", "Highest probability of distress (PFD)", int(cur["fail_pfd"].sum())),
+        ("2", "Altman Z below floor", int(cur["fail_altman"].sum())),
+        ("2", "Ohlson O-score probability too high", int(cur["fail_ohlson"].sum())),
+        ("3", "Not in the cheapest group", int((~cur["is_cheap"]).sum())),
+        ("4", "Cheap & clean but low quality / F_SCORE", int((cur["is_cheap"] & ~cur["fail_manip"] &
                                                                        ~cur["fail_distress"] & ~cur["pass_quality"]).sum())),
-        ("Step 5 · Signals", "Failed share-count / short / insider filter", int((cur["is_cheap"] & ~cur["fail_manip"] &
+        ("5", "Failed share-count / short / insider filter", int((cur["is_cheap"] & ~cur["fail_manip"] &
                                                                          ~cur["fail_distress"] & cur["pass_quality"] &
                                                                          ~cur["pass_signals"]).sum())),
     ]
-    t = pd.DataFrame(rows, columns=["Step", "Test", "Firms failing"])
-    t["Share"] = t["Firms failing"] / n
-    return t
+    return pd.DataFrame(rows, columns=["Step", "Test", "Failing"])
 
 
 def render():
     s = common.settings()
     cur = common.current()
-    ui.page_header("🔎 Screener",
-                   "The course process step by step: remove likely manipulators and distressed firms, keep the "
-                   "cheapest, then keep the highest quality. Expensive firms with several red flags become SELLs.",
-                   tip="use <b>All results</b> to search for a company, sort any column, or download the list.")
+    ui.page_header("🔎 Screener", "Each test in order, every firm's result, and how BUY and SELL differ.")
     ui.screen_line(s)
 
     t1, t2, t3, t4 = st.tabs(["Step by step", "All results", "Compare signals", "Red flags"])
@@ -77,15 +72,10 @@ def render():
             ui.chart(charts.funnel_chart(engine.funnel(cur, s)), width="stretch")
         with b:
             st.markdown("##### What each test removes")
-            st.dataframe(_step_table(cur), hide_index=True, width="stretch",
-                         column_config={"Share": st.column_config.ProgressColumn(
-                             format="percent", min_value=0.0, max_value=1.0)})
-        ui.takeaway("A firm can fail more than one test, so the counts overlap. Steps 1 and 2 are the course's "
-                    "'avoid permanent loss of capital' stage; steps 3 and 4 are 'find cheap, high-quality firms'.")
+            st.dataframe(_step_table(cur), hide_index=True, width="stretch")
         av = cur[cur["signal"] == "AVOID"].sort_values("cheap_pct", ascending=False).head(10)
         if len(av):
-            st.markdown("##### ◆ Value traps the screen avoided (AVOID)")
-            st.caption("Cheap on price, but failed the manipulation or distress tests.")
+            st.markdown("##### ◆ Value traps avoided: cheap, but failed a safety test")
             reasons = []
             for _, r in av.iterrows():
                 why = [lab for k, lab in [("fail_accruals", "accruals"), ("fail_mscore", "M-score"),
@@ -93,7 +83,8 @@ def render():
                                           ("fail_altman", "Altman Z"), ("fail_ohlson", "O-score")] if r[k]]
                 reasons.append(", ".join(why))
             st.dataframe(pd.DataFrame({"Ticker": av["ticker"], "Company": av["name"], "EBIT/TEV": av["ebit_tev"],
-                                       "Failed": reasons, "M-score": av["m_score"], "Altman Z": av["altman_z"]}),
+                                       "Failed": reasons, "M-score": av["m_score"].astype(float),
+                                       "Altman Z": av["altman_z"].astype(float)}),
                          hide_index=True, width="stretch",
                          column_config={"EBIT/TEV": st.column_config.NumberColumn(format="percent"),
                                         "M-score": st.column_config.NumberColumn(format="%.2f"),
@@ -144,9 +135,8 @@ def render():
         mkey = st.selectbox("Measure", list(METRICS), format_func=lambda k: METRICS[k][0])
         ui.chart(_signal_box(cur, mkey), width="stretch")
         med = cur.groupby("signal")[mkey].median()
-        parts = [f"{k} median {format(med[k], METRICS[mkey][1])}" for k in ["BUY", "SELL", "AVOID", "HOLD"] if k in med]
-        ui.takeaway(" · ".join(parts) + ". If the screen works as designed, BUY and SELL boxes should sit apart on "
-                    "value, quality and accrual measures.")
+        parts = [f"{k} {format(med[k], METRICS[mkey][1])}" for k in ["BUY", "SELL", "AVOID", "HOLD"] if k in med]
+        ui.takeaway("Medians: " + " · ".join(parts))
 
     with t4:
         rf = pd.DataFrame({"Red flag": list(engine.RED_FLAGS.values()),
@@ -159,11 +149,9 @@ def render():
             fig.add_trace(go.Bar(y=rf["Red flag"], x=rf[col], orientation="h", name=col,
                                  marker=dict(color=color, line=dict(color=charts.SURFACE, width=2)),
                                  hovertemplate="%{y}<br>" + col + ": %{x:.0%}<extra></extra>"))
-        charts.base(fig, height=520, title="How often each red flag appears",
-                    subtitle="Share of firms with the flag: BUY candidates vs all firms vs SELL candidates", xfmt=".0%")
+        charts.base(fig, height=460, title="How often each red flag appears", subtitle="Share of firms with the flag",
+                    xfmt=".0%")
         fig.update_layout(barmode="group", bargap=0.3)
         fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=charts.INK))
         fig.update_xaxes(showgrid=True, gridcolor=charts.GRID)
         ui.chart(fig, width="stretch")
-        ui.takeaway("SELL candidates must be expensive <i>and</i> carry at least "
-                    f"{s.min_red_flags} red flags. BUY candidates should carry few, since they passed the forensic tests.")

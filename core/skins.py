@@ -1,7 +1,7 @@
-"""The app's visual design ("Deep Ocean"): background, fonts, colours, cards, hero banner, chart palette.
+"""The app's visual design ("Neon Terminal"): background, fonts, colours, cards, hero banner, chart palette.
 
-Navy gradient with slow-moving light glows and flowing waves, electric-blue accents, grid-lined panels,
-Manrope for text and IBM Plex Mono for numbers and labels. All animation is slow and stops for viewers
+Near-black with slow-drifting teal/cyan glows and a faint dot grid, grey + cyan gradient title,
+Inter for text and JetBrains Mono for numbers and labels. All animation is slow and stops for viewers
 who ask their system to reduce motion.
 """
 import html
@@ -11,61 +11,57 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-SKINS = {"ocean": "Deep Ocean"}
-DEFAULT = "ocean"
+SKINS = {"neon": "Neon Terminal"}
+DEFAULT = "neon"
 
 # ------------------------------------------------------------------ chart palettes (merged into core.charts)
 CHART = {
-    "ocean": dict(
-        FONT="Manrope, system-ui, sans-serif",
-        INK="#e8f1fb", INK2="#9db4cc", MUTED="#6f86a0", GRID="rgba(46,197,255,0.08)", AXIS="rgba(46,197,255,0.24)",
-        SURFACE="#050b16", HOVER_BG="#0b1626", LABEL_BG="rgba(5,11,22,0.85)",
-        SOFT="#1d5b8c", SOFT_RED="#9f2d4a", BLUE="#2ec5ff", ORANGE="#f5a524",
-        GOOD="#34d399", BAD="#fb7185", GOOD_TEXT="#34d399", BAD_TEXT="#fb7185",
-        SIGNAL={"BUY": "#34d399", "SELL": "#fb7185", "AVOID": "#f5a524", "HOLD": "#24344a"},
-        SERIES={"BUY": "#34d399", "SELL": "#fb7185", "S&P 500": "#2ec5ff", "Universe (equal-weight)": "#7d93ab",
-                "Long BUY / short SELL": "#f5a524", "Strategy": "#34d399"},
-        CAT=["#2ec5ff", "#f5a524", "#34d399", "#c084fc", "#fb7185", "#a3e635", "#60a5fa", "#f97316"],
-        RAMP=["#0b2a4a", "#0e3a66", "#124a82", "#155e9e", "#1873b8", "#1d8bd4", "#2ec5ff", "#6fd6ff", "#a3e5ff", "#d2f3ff"],
-        DIVERGING=[[0.0, "#fb7185"], [0.25, "#7a2a3d"], [0.5, "#16233a"], [0.75, "#155e9e"], [1.0, "#2ec5ff"]],
+    "neon": dict(
+        FONT="Inter, system-ui, sans-serif",
+        INK="#e6f1f3", INK2="#9fb3b8", MUTED="#6b7f84", GRID="rgba(34,211,238,0.10)", AXIS="rgba(34,211,238,0.28)",
+        SURFACE="#07090c", HOVER_BG="#0f1519", LABEL_BG="rgba(7,9,12,0.85)",
+        SOFT="#0e7490", SOFT_RED="#9f1239", BLUE="#22d3ee", ORANGE="#f59e0b",
+        GOOD="#22c55e", BAD="#ef4444", GOOD_TEXT="#4ade80", BAD_TEXT="#f87171",
+        SIGNAL={"BUY": "#22c55e", "SELL": "#ef4444", "AVOID": "#f59e0b", "HOLD": "#334349"},
+        SERIES={"BUY": "#22c55e", "SELL": "#ef4444", "S&P 500": "#22d3ee", "Universe (equal-weight)": "#8aa0a6",
+                "Long BUY / short SELL": "#a78bfa", "Strategy": "#22c55e"},
+        CAT=["#22d3ee", "#f59e0b", "#22c55e", "#a78bfa", "#f472b6", "#84cc16", "#60a5fa", "#ef4444"],
+        RAMP=["#083344", "#0e4a5c", "#155e75", "#0e7490", "#0891b2", "#06b6d4", "#22d3ee", "#67e8f9", "#a5f3fc", "#cffafe"],
+        DIVERGING=[[0.0, "#ef4444"], [0.25, "#7f1d1d"], [0.5, "#1c262a"], [0.75, "#155e75"], [1.0, "#22d3ee"]],
     ),
 }
 
 # ------------------------------------------------------------------ CSS
 FONTS = {
-    "ocean": "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap",
+    "neon": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800;900&family=JetBrains+Mono:wght@500;700&display=swap",
 }
 
 VARS = {
-    "ocean": """
-  --qv-font: 'Manrope', system-ui, sans-serif; --qv-font-head: 'Manrope', system-ui, sans-serif;
-  --qv-font-mono: 'IBM Plex Mono', ui-monospace, monospace; --qv-head-track: -0.045em;
-  --qv-bg: linear-gradient(180deg, #030812 0%, #06101e 45%, #050b16 100%); --qv-sidebar: rgba(4,10,20,0.94);
-  --qv-panel: rgba(8,18,32,0.72); --qv-panel-border: rgba(120,170,220,0.18);
-  --qv-text: #eef5fd; --qv-text2: #9fb6cf; --qv-muted: #6d859f;
-  --qv-accent: #2ec5ff; --qv-accent2: #1d8bd4; --qv-accent3: #f5a524; --qv-glow: rgba(46,197,255,0.35);
-  --qv-take-bg: rgba(46,197,255,0.06); --qv-ticker-bg: rgba(8,18,32,0.6);
-  --qv-card-shadow: 0 18px 50px -30px rgba(46,197,255,0.45);
-  --qv-tint-1: linear-gradient(160deg, rgba(46,197,255,0.14), rgba(8,18,32,0.7));
-  --qv-tint-2: linear-gradient(160deg, rgba(46,197,255,0.10), rgba(8,18,32,0.7));
-  --qv-tint-3: linear-gradient(160deg, rgba(245,165,36,0.14), rgba(8,18,32,0.7));
-  --qv-tint-4: linear-gradient(160deg, rgba(52,211,153,0.12), rgba(8,18,32,0.7));
-  --buy:#059669; --sell:#e11d48; --avoid:#d97706; --hold:#334155; --avoid-ink:#fff;
+    "neon": """
+  --qv-font: 'Inter', system-ui, sans-serif; --qv-font-head: 'Inter', system-ui, sans-serif;
+  --qv-font-mono: 'JetBrains Mono', ui-monospace, monospace; --qv-head-track: -0.035em;
+  --qv-bg: #07090c; --qv-sidebar: rgba(10,13,17,0.92); --qv-panel: rgba(16,20,24,0.78);
+  --qv-panel-border: rgba(34,211,238,0.16); --qv-text: #eef6f7; --qv-text2: #a9bcc1; --qv-muted: #6f8389;
+  --qv-accent: #22d3ee; --qv-accent2: #0ea5b7; --qv-accent3: #5eead4; --qv-glow: rgba(34,211,238,0.35);
+  --qv-take-bg: rgba(34,211,238,0.07); --qv-ticker-bg: rgba(255,255,255,0.025);
+  --qv-card-shadow: 0 0 0 1px rgba(34,211,238,0.06), 0 12px 40px -18px rgba(34,211,238,0.35);
+  --qv-tint-1: linear-gradient(150deg, rgba(37,99,235,0.30), rgba(15,23,42,0.55));
+  --qv-tint-2: linear-gradient(150deg, rgba(147,51,234,0.30), rgba(24,14,40,0.55));
+  --qv-tint-3: linear-gradient(150deg, rgba(217,119,6,0.30), rgba(36,22,6,0.55));
+  --qv-tint-4: linear-gradient(150deg, rgba(16,185,129,0.28), rgba(6,30,22,0.55));
+  --buy:#16a34a; --sell:#dc2626; --avoid:#d97706; --hold:#475569; --avoid-ink:#fff;
 """,
 }
 
 # Slow-moving background layer for each skin (rendered on .stApp::before / ::after)
 BACKDROP = {
-    "ocean": """
+    "neon": """
 .stApp::before { background:
-   radial-gradient(45% 50% at 85% 18%, rgba(46,197,255,0.16), transparent 70%),
-   radial-gradient(30% 35% at 92% 70%, rgba(245,165,36,0.08), transparent 70%),
-   radial-gradient(35% 40% at 5% 95%, rgba(29,139,212,0.12), transparent 70%); }
-.stApp::after { background-image:
-   linear-gradient(rgba(120,170,220,0.045) 1px, transparent 1px),
-   linear-gradient(90deg, rgba(120,170,220,0.045) 1px, transparent 1px);
-   background-size: 56px 56px; opacity: .7;
-   mask-image: radial-gradient(70% 60% at 70% 20%, #000, transparent 85%); }
+   radial-gradient(38% 42% at 82% 12%, rgba(20,184,166,0.20), transparent 70%),
+   radial-gradient(30% 34% at 8% 88%, rgba(34,211,238,0.14), transparent 70%),
+   radial-gradient(26% 30% at 50% 55%, rgba(37,99,235,0.07), transparent 70%); }
+.stApp::after { background-image: radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);
+   background-size: 26px 26px; opacity: .6; }
 """,
 }
 
@@ -130,16 +126,16 @@ button[role="tab"][aria-selected="true"] p { color: var(--qv-accent) !important;
 header a[data-testid="stTopNavLink"] p, header [data-testid="stNavLink"] span { font-family: var(--qv-font) !important; }
 
 /* ---------------- hero ---------------- */
-.qv-hero { position: relative; display: grid; grid-template-columns: 1.25fr 1fr; gap: 34px; align-items: center;
-  margin: 0.2rem 0 1.2rem 0; padding: 10px 0 8px 0; }
+.qv-hero { position: relative; display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; align-items: center;
+  margin: 0 0 0.6rem 0; padding: 0; }
 .qv-eyebrow { font-family: var(--qv-font-mono); font-size: .78rem; letter-spacing: .22em; text-transform: uppercase;
   color: var(--qv-text2); display: flex; align-items: center; gap: 10px; }
 .qv-eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--qv-accent);
   box-shadow: 0 0 12px var(--qv-accent); animation: qvPulse 2.4s ease-in-out infinite; }
-.qv-title { font-family: var(--qv-font-head); font-weight: 800; line-height: .98; margin: 14px 0 16px 0;
-  font-size: clamp(2.6rem, 5.4vw, 4.6rem); letter-spacing: var(--qv-head-track); }
+.qv-title { font-family: var(--qv-font-head); font-weight: 800; line-height: .98; margin: 8px 0 10px 0;
+  font-size: clamp(2.1rem, 3.8vw, 3.3rem); letter-spacing: var(--qv-head-track); }
 .qv-title span { display: block; }
-.qv-sub { color: var(--qv-text2); font-size: 1.08rem; line-height: 1.6; max-width: 640px; }
+.qv-sub { color: var(--qv-text2); font-size: 1rem; line-height: 1.5; max-width: 560px; }
 .qv-sub b { color: var(--qv-text); }
 .qv-chips { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 .qv-chip { font-family: var(--qv-font-mono); font-size: .76rem; letter-spacing: .08em; text-transform: uppercase;
@@ -148,12 +144,12 @@ header a[data-testid="stTopNavLink"] p, header [data-testid="stNavLink"] span { 
 .qv-chip b { color: var(--qv-accent); }
 
 /* signal panel */
-.qv-panel { position: relative; border: 1px solid var(--qv-panel-border); border-radius: 18px; padding: 16px 18px 14px;
+.qv-panel { position: relative; border: 1px solid var(--qv-panel-border); border-radius: 18px; padding: 12px 16px 10px;
   background: var(--qv-panel); backdrop-filter: blur(14px); box-shadow: var(--qv-card-shadow); overflow: hidden; }
 .qv-panel-head { display: flex; justify-content: space-between; font-family: var(--qv-font-mono); font-size: .72rem;
   letter-spacing: .14em; text-transform: uppercase; color: var(--qv-muted); }
 .qv-live { color: #4ade80; } .qv-live::before { content: "● "; animation: qvPulse 2s infinite; }
-.qv-spark { width: 100%; height: 118px; display: block; margin: 8px 0 4px 0; }
+.qv-spark { width: 100%; height: 84px; display: block; margin: 6px 0 2px 0; }
 .qv-spark .qv-line { fill: none; stroke: var(--qv-accent); stroke-width: 2.4; filter: drop-shadow(0 0 6px var(--qv-glow));
   stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: qvDraw 3.2s ease-out forwards; }
 .qv-spark .qv-line2 { fill: none; stroke: var(--qv-muted); stroke-width: 1.4; stroke-dasharray: 4 4; opacity: .8; }
@@ -162,7 +158,7 @@ header a[data-testid="stTopNavLink"] p, header [data-testid="stNavLink"] span { 
 .qv-spark .qv-gridl { stroke: var(--qv-panel-border); stroke-width: 1; }
 .qv-legend { display: flex; gap: 16px; font-size: .74rem; color: var(--qv-muted); font-family: var(--qv-font-mono); }
 .qv-legend .a { color: var(--qv-accent); }
-.qv-bars { display: grid; gap: 9px; margin: 12px 0 10px 0; }
+.qv-bars { display: grid; gap: 7px; margin: 8px 0 8px 0; }
 .qv-bar-row { display: grid; grid-template-columns: 78px 1fr 46px; align-items: center; gap: 10px;
   font-family: var(--qv-font-mono); font-size: .78rem; color: var(--qv-text2); }
 .qv-bar-row b { color: var(--qv-text); text-align: right; }
@@ -170,7 +166,7 @@ header a[data-testid="stTopNavLink"] p, header [data-testid="stNavLink"] span { 
 .qv-bar i { display: block; height: 100%; width: var(--w); border-radius: 99px;
   background: linear-gradient(90deg, var(--c1), var(--c2), var(--c1)); background-size: 200% 100%;
   box-shadow: 0 0 12px var(--c1); animation: qvGrow 1.8s cubic-bezier(.2,.8,.2,1) both, qvFlow 5s linear infinite; }
-.qv-panel-foot { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--qv-panel-border);
+.qv-panel-foot { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--qv-panel-border);
   padding-top: 10px; margin-top: 4px; }
 .qv-panel-foot div { font-family: var(--qv-font-mono); font-size: .68rem; letter-spacing: .12em; text-transform: uppercase;
   color: var(--qv-muted); }
@@ -180,7 +176,7 @@ header a[data-testid="stTopNavLink"] p, header [data-testid="stNavLink"] span { 
 
 /* ticker tape: slowly scrolling top ideas */
 .qv-ticker { position: relative; overflow: hidden; border-top: 1px solid var(--qv-panel-border);
-  border-bottom: 1px solid var(--qv-panel-border); background: var(--qv-ticker-bg); margin: 6px 0 22px 0;
+  border-bottom: 1px solid var(--qv-panel-border); background: var(--qv-ticker-bg); margin: 2px 0 14px 0;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
           mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
 .qv-track { display: inline-flex; gap: 44px; white-space: nowrap; padding: 11px 0; animation: qvScroll 70s linear infinite; }
@@ -208,18 +204,11 @@ header a[data-testid="stTopNavLink"] p, header [data-testid="stNavLink"] span { 
 """
 
 SKIN_CSS = {
-    # ---------- Deep Ocean: left hero, white + electric-blue title, flowing light waves, grid panels
-    "ocean": """
-.qv-title { font-weight: 700; }
-.qv-title .t1 { color: #f2f7fd; font-size: .78em; }
-.qv-title .t2 { color: #2ec5ff; text-shadow: 0 0 30px rgba(46,197,255,0.35); }
-.qv-panel { background: linear-gradient(rgba(120,170,220,0.05) 1px, transparent 1px) 0 0/100% 22px,
-  linear-gradient(90deg, rgba(120,170,220,0.05) 1px, transparent 1px) 0 0/22px 100%, rgba(6,14,26,0.82); }
-.qv-waves { position: absolute; right: -8%; top: -40px; width: 70%; height: 340px; pointer-events: none; z-index: -1;
-  overflow: hidden; opacity: .85; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%);
-  mask-image: linear-gradient(90deg, transparent, #000 30%); }
-.qv-waves svg { width: 200%; height: 100%; animation: qvWave 40s linear infinite; }
-.qv-waves path { fill: none; stroke-width: 1.4; }
+    # Neon Terminal: grey + cyan gradient title with a soft glow
+    "neon": """
+.qv-title .t1 { color: #b9c0c4; }
+.qv-title .t2 { background: linear-gradient(90deg, #22d3ee, #14b8a6 55%, #0e7490); -webkit-background-clip: text;
+  background-clip: text; color: transparent; filter: drop-shadow(0 0 22px rgba(34,211,238,0.35)); }
 """,
 }
 
@@ -263,11 +252,12 @@ def hero(m, cur, monthly, yearly, stats):
     g = (1 + monthly[["BUY", "Universe (equal-weight)"]]).cumprod()
     line, line2, area, ex, ey = _spark(g["BUY"], g["Universe (equal-weight)"])
     buy_cagr = stats.loc["CAGR", "BUY"]
-    edge = buy_cagr - stats.loc["CAGR", "Universe (equal-weight)"]
+    uni_cagr = stats.loc["CAGR", "Universe (equal-weight)"]
+    sell_cagr = stats.loc["CAGR", "SELL"] if "SELL" in stats.columns else float("nan")
     beat = int((yearly["BUY"] > yearly["S&P 500"]).sum())
 
     bars = ""
-    colors = {"BUY": ("#34d399", "#a7f3d0"), "SELL": ("#fb7185", "#fecdd3"), "AVOID": ("#f5a524", "#fde68a")}
+    colors = {"BUY": ("#22c55e", "#86efac"), "SELL": ("#ef4444", "#fca5a5"), "AVOID": ("#f59e0b", "#fde68a")}
     if st.session_state.get("ui_cvd"):
         colors = {"BUY": ("#3b82f6", "#93c5fd"), "SELL": ("#f97316", "#fdba74"), "AVOID": ("#eab308", "#fde047")}
     glyph = {"BUY": "▲", "SELL": "▼", "AVOID": "◆"}
@@ -292,31 +282,16 @@ def hero(m, cur, monthly, yearly, stats):
     tape = "".join(items) * 2
 
     deco = ""
-    if skin == "ocean":
-        waves = ""
-        for i, (col, op) in enumerate([("#2ec5ff", .55), ("#7dd3fc", .35), ("#f5a524", .35), ("#2ec5ff", .25),
-                                       ("#a5f3fc", .2)]):
-            amp, off = 34 + i * 10, 120 + i * 22
-            d = f"M0,{off} " + " ".join(
-                f"Q{200 + 400 * k},{off - amp if k % 2 == 0 else off + amp} {400 + 400 * k},{off}" for k in range(8))
-            waves += f"<path d='{d}' stroke='{col}' stroke-opacity='{op}'/>"
-        deco = f"<div class='qv-waves'><svg viewBox='0 0 3200 340' preserveAspectRatio='none'>{waves}</svg></div>"
-    eq_html = ""
 
     t1, t2 = ("Quantitative", "Value Lab")
     html_out = f"""
 <div class='qv-hero'>
   {deco}
   <div>
-    <div class='qv-eyebrow'><i></i>ACCT 3343 · Quantitative value research</div>
+    <div class='qv-eyebrow'><i></i>ACCT 3343 · Data to {m['asof']:%d %b %Y}</div>
     <div class='qv-title'><span class='t1'>{t1}</span><span class='t2'>{t2}</span></div>
-    <div class='qv-sub'>Finds stocks that look <b>overvalued (SELL)</b> or <b>cheap and high-quality (BUY)</b> among
-      <b>{m['n_firms']:,}</b> U.S. companies using forensic accounting, distress and value tests, then checks whether
-      the same rules would have worked <b>every year since 2015</b>.</div>
-    <div class='qv-chips'><span class='qv-chip'>SEC 10-K data to <b>{m['fye_max']:%b %Y}</b></span>
-      <span class='qv-chip'>Prices to <b>{m['asof']:%d %b %Y}</b></span>
-      <span class='qv-chip'><b>11</b> yr point-in-time backtest</span></div>
-    {eq_html}
+    <div class='qv-sub'>Screens <b>{len(cur):,}</b> U.S. stocks for <b>BUY</b> (cheap, high quality) and
+      <b>SELL</b> (overvalued, red flags) ideas, and backtests the rules every year since 2015.</div>
   </div>
   <div class='qv-panel'>
     <div class='qv-panel-head'><span>QV / Screen signal</span><span class='qv-live'>Live</span></div>
@@ -329,12 +304,13 @@ def hero(m, cur, monthly, yearly, stats):
       <path class='qv-area' d='{area}'/><path class='qv-line2' d='{line2}'/><path class='qv-line' d='{line}'/>
       <circle class='qv-dot' cx='{ex:.1f}' cy='{ey:.1f}' r='4'/>
     </svg>
-    <div class='qv-legend'><span class='a'>━ BUY portfolio</span><span>┅ all firms, equal-weight</span></div>
+    <div class='qv-legend'><span class='a'>━ BUY portfolio</span><span>┅ all firms</span></div>
     <div class='qv-bars'>{bars}</div>
     <div class='qv-panel-foot'>
-      <div>BUY / year<b>{buy_cagr:.1%}</b></div>
-      <div>vs all firms<b class='up'>{edge * 100:+.1f} pts</b></div>
-      <div>Years beat S&amp;P<b>{beat} / {len(yearly)}</b></div>
+      <div>BUY / yr<b>{buy_cagr:.1%}</b></div>
+      <div>SELL / yr<b>{sell_cagr:.1%}</b></div>
+      <div>Market / yr<b>{uni_cagr:.1%}</b></div>
+      <div>Beat S&amp;P<b>{beat}/{len(yearly)} yrs</b></div>
     </div>
   </div>
 </div>

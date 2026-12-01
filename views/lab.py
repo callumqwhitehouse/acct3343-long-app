@@ -65,75 +65,66 @@ def run_rule(settings_key, weights, n):
 
 def render():
     s = common.settings()
-    ui.page_header("🧪 Strategy lab: build your own rule",
-                   "Choose which accounting signals matter and how much; the lab "
-                   "ranks every firm on each 1 July, buys the top names and tests them against the market.",
-                   tip="drag a weight to +2 or −2 and see whether your rule still works in the later, out-of-sample years.")
-    ui.takeaway("Make a rule another investor could reproduce: <i>“We buy the cheapest firms on EBIT/TEV that also "
-                "have strong financial health (F_SCORE) and high gross profitability.”</i> That is the starting rule below. Then ask whether it would work again.")
+    ui.page_header("🧪 Strategy lab", "Weight the signals you trust; the lab buys the top-ranked firms every 1 July "
+                   "and tests them. Starting rule: cheap (EBIT/TEV) + healthy (F_SCORE) + profitable (GP/assets).")
 
-    kpi = st.container()
-    left, right = st.columns([1.25, 2])
-    with left:
-        with st.container(border=True):
-            st.markdown("**Signal weights**  \n<span class='small'>+ prefers high values · − prefers low values · "
-                        "0 ignores</span>", unsafe_allow_html=True)
-            weights = []
-            groups = {}
-            for k, v in SIGNALS.items():
-                groups.setdefault(v[1], []).append(k)
-            for g, keys in groups.items():
-                st.markdown(f"<span class='small'><b>{g.upper()}</b></span>", unsafe_allow_html=True)
-                cols = st.columns(2)
-                for i, k in enumerate(keys):
-                    with cols[i % 2]:
-                        w = st.slider(SIGNALS[k][0], -2, 2, SIGNALS[k][2], key=f"lab_{k}")
-                    weights.append((k, w))
+    with st.container(border=True):
+        st.markdown("**Signal weights** <span class='small'>(+ high is better · − low is better · 0 off)</span>",
+                    unsafe_allow_html=True)
+        acct = [k for k, v in SIGNALS.items() if v[1] == "Accounting signals"]
+        layout = [("Accounting signals", acct[:4]), ("", acct[4:]),
+                  ("Value", [k for k, v in SIGNALS.items() if v[1] == "Value"]),
+                  ("Quality & safety", [k for k, v in SIGNALS.items() if v[1] == "Quality & safety"]),
+                  ("Market signals", [k for k, v in SIGNALS.items() if v[1] == "Market signals"])]
+        weights = []
+        cols = st.columns(len(layout))
+        for col, (title, keys) in zip(cols, layout):
+            with col:
+                st.markdown(f"<span class='small'><b>{title.upper() or '&nbsp;'}</b></span>", unsafe_allow_html=True)
+                for k in keys:
+                    weights.append((k, st.slider(SIGNALS[k][0], -2, 2, SIGNALS[k][2], key=f"lab_{k}")))
+        with cols[-1]:
             n = st.select_slider("Stocks held each year", [5, 10, 20, 30, 50, 0], value=20,
                                  format_func=lambda v: "Top 10%" if v == 0 else str(v))
     if all(w == 0 for _, w in weights):
-        right.info("Give at least one signal a non-zero weight.")
+        st.info("Give at least one signal a non-zero weight.")
         return
     monthly, yearly, picks = run_rule(s.key(), tuple(weights), n)
     stt = backtest.stats_table(monthly, ["Strategy", "S&P 500"])
-    with kpi:
-        c = st.columns(4)
-        u = backtest.stats(monthly["Universe (equal-weight)"], monthly["rf"], monthly["S&P 500"])["CAGR"]
-        c[0].metric("Your rule CAGR", help=ui.GLOSSARY["CAGR"], value=ui.pct(stt.loc["CAGR", "Strategy"]),
-                    delta=f"{(stt.loc['CAGR', 'Strategy'] - u) * 100:+.1f} pts vs equal-weight universe",
-                    border=True)
-        c[1].metric("Sharpe", help=ui.GLOSSARY["Sharpe"], value=ui.num(stt.loc["Sharpe", "Strategy"]),
-                    delta=f"{stt.loc['Sharpe', 'Strategy'] - stt.loc['Sharpe', 'S&P 500']:+.2f} vs S&P", border=True)
-        c[2].metric("Max drawdown", help=ui.GLOSSARY["Max drawdown"], value=ui.pct(stt.loc["Max drawdown", "Strategy"]), border=True)
-        beat = (yearly["Strategy"] > yearly["S&P 500"]).sum()
-        c[3].metric("Years beating S&P", f"{beat} of {len(yearly)}", border=True)
-    with right:
-        ui.chart(charts.growth_chart(monthly, ["Strategy", "Universe (equal-weight)", "S&P 500"],
-                                            title="Your rule vs the market",
-                                            subtitle="Top-ranked stocks bought every 1 July, equal-weighted, held 12 months"),
-                        width="stretch")
+    c = st.columns(4)
+    u = backtest.stats(monthly["Universe (equal-weight)"], monthly["rf"], monthly["S&P 500"])["CAGR"]
+    c[0].metric("Your rule CAGR", help=ui.GLOSSARY["CAGR"], value=ui.pct(stt.loc["CAGR", "Strategy"]),
+                delta=f"{(stt.loc['CAGR', 'Strategy'] - u) * 100:+.1f} pts vs all firms", border=True)
+    c[1].metric("Sharpe", help=ui.GLOSSARY["Sharpe"], value=ui.num(stt.loc["Sharpe", "Strategy"]),
+                delta=f"{stt.loc['Sharpe', 'Strategy'] - stt.loc['Sharpe', 'S&P 500']:+.2f} vs S&P", border=True)
+    c[2].metric("Max drawdown", help=ui.GLOSSARY["Max drawdown"], value=ui.pct(stt.loc["Max drawdown", "Strategy"]),
+                border=True)
+    beat = (yearly["Strategy"] > yearly["S&P 500"]).sum()
+    c[3].metric("Years beating S&P", f"{beat} of {len(yearly)}", border=True)
 
+    left, right = st.columns([1.7, 1])
+    with left:
+        ui.chart(charts.growth_chart(monthly, ["Strategy", "Universe (equal-weight)", "S&P 500"],
+                                     title="Your rule vs the market", subtitle="Equal-weighted, re-formed every 1 July"))
+    with right:
         split = st.slider("Out-of-sample test: design on years before…", 2017, 2024, 2021,
                           help="Pretend you designed the rule using only the earlier years. Does it still work after?")
         ins = monthly[monthly.index < pd.Timestamp(f"{split}-07-01")]
         oos = monthly[monthly.index >= pd.Timestamp(f"{split}-07-01")]
         rows = []
-        for lab, part in ((f"In-sample (Jul 2015 – Jun {split})", ins), (f"Out-of-sample (Jul {split} on)", oos)):
+        for lab, part in ((f"Before Jul {split}", ins), (f"From Jul {split}", oos)):
             if len(part) > 6:
                 t = backtest.stats_table(part, ["Strategy", "S&P 500"])
-                rows.append({"Period": lab, "Rule CAGR": t.loc["CAGR", "Strategy"], "S&P 500 CAGR": t.loc["CAGR", "S&P 500"],
-                             "Difference": t.loc["CAGR", "Strategy"] - t.loc["CAGR", "S&P 500"],
-                             "Rule Sharpe": t.loc["Sharpe", "Strategy"]})
+                rows.append({"Period": lab, "Rule": t.loc["CAGR", "Strategy"], "S&P 500": t.loc["CAGR", "S&P 500"],
+                             "Gap": t.loc["CAGR", "Strategy"] - t.loc["CAGR", "S&P 500"]})
         if rows:
             st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
                          column_config={k: st.column_config.NumberColumn(format="percent")
-                                        for k in ["Rule CAGR", "S&P 500 CAGR", "Difference"]} |
-                                       {"Rule Sharpe": st.column_config.NumberColumn(format="%.2f")})
+                                        for k in ["Rule", "S&P 500", "Gap"]})
             if len(rows) == 2:
-                held = rows[1]["Difference"] > 0
-                ui.takeaway(("The edge <b>held up</b> out of sample." if held else
-                             "The edge <b>did not hold</b> out of sample — a classic sign of over-fitting.") +
-                            " A simple rule with an economic reason to work is more likely to repeat.")
+                held = rows[1]["Gap"] > 0
+                ui.takeaway("The edge <b>held up</b> in the later years." if held else
+                            "The edge <b>did not hold</b> in the later years: a sign of over-fitting.")
 
     a, b = st.columns(2)
     with a:

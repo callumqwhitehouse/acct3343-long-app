@@ -9,27 +9,22 @@ from views import common
 
 def _card(r, med, side, rank):
     with st.container(border=True):
-        h1, h2 = st.columns([5, 1])
+        h1, h2 = st.columns([6, 1])
         with h1:
-            st.markdown(f"#### {rank}. {r['ticker']} · {r['name']}")
-            label = "SHORT" if side == "SELL" else "LONG"
-            extra = " · speculative (loss-making)" if side == "SELL" and r["ebit"] <= 0 else ""
-            st.markdown(f"{ui.badge(side)} &nbsp;<span class='small'>{label}{extra} · {r['sector']} · "
-                        f"market cap {charts.money(r['mcap'])}</span>", unsafe_allow_html=True)
+            spec = " · loss-making" if side == "SELL" and r["ebit"] <= 0 else ""
+            st.markdown(f"**{rank}. {r['ticker']}** · {r['name']} &nbsp;{ui.badge(side)} "
+                        f"<span class='small'>{r['sector']} · {charts.money(r['mcap'])}{spec}</span>",
+                        unsafe_allow_html=True)
+            last = (f"Quality {ui.pct(r['quality_pct'], 0)}" if side == "BUY" else f"Red flags {int(r['red_flags'])}")
+            st.markdown(f"<span class='chip'>EBIT/TEV {ui.pct(r['ebit_tev'])}</span>"
+                        f"<span class='chip'>F_SCORE {ui.num(r['f_score'], 0)}/9</span>"
+                        f"<span class='chip'>Altman Z {ui.num(r['altman_z'])}</span>"
+                        f"<span class='chip'>M-score {ui.num(r['m_score'])}</span><span class='chip'>{last}</span>",
+                        unsafe_allow_html=True)
         with h2:
             if st.button("Deep dive →", key=f"dd_{side}_{r['ticker']}", width="stretch"):
                 common.open_company(r["ticker"])
-        c = st.columns(5)
-        c[0].metric("EBIT/TEV", ui.pct(r["ebit_tev"]), help=ui.GLOSSARY["EBIT/TEV"])
-        c[1].metric("F_SCORE", ui.num(r["f_score"], 0) + "/9", help=ui.GLOSSARY["F_SCORE"])
-        c[2].metric("Altman Z", ui.num(r["altman_z"]), help=ui.GLOSSARY["Altman Z"])
-        c[3].metric("M-score", ui.num(r["m_score"]), help=ui.GLOSSARY["M-score"])
-        if side == "BUY":
-            c[4].metric("Quality pct", ui.pct(r["quality_pct"], 0))
-        else:
-            c[4].metric("Red flags", int(r["red_flags"]), help=ui.GLOSSARY["Red flags"])
-        for line in ui.thesis(r, med, side):
-            st.markdown("- " + line)
+        st.markdown("\n".join("- " + line for line in ui.thesis(r, med, side)))
 
 
 def _basket_profile(cur, buys, sells):
@@ -51,12 +46,11 @@ def render():
     s = common.settings()
     cur = common.current()
     med = common.medians(cur)
-    ui.page_header("⭐ Top ideas",
-                   "The strongest BUY (long) and SELL (short) candidates under the current settings, each with a "
-                   "short written reason built from its own numbers.",
-                   tip="open a card's <b>Deep dive</b> to see every test for that company.")
+    ui.page_header("⭐ Top ideas", "The best BUY and SELL candidates, each with a reason built from its own numbers.",
+                   charts_hint=False)
     ui.screen_line(s)
-    n = st.slider("Ideas per side", 3, 10, 5)
+    c1, c2 = st.columns([1, 2.4], vertical_alignment="bottom")
+    n = c1.slider("Ideas per side", 3, 10, 5)
     buys, sells = engine.pick(cur, "BUY", n), engine.pick(cur, "SELL", 0)
     prof = sells[sells["ebit"] > 0].head(n)
     spec = sells[sells["ebit"] <= 0].head(max(3, n // 2))
@@ -64,13 +58,11 @@ def render():
     # backtest of exactly this rule (top n per side)
     monthly, yearly = common.bt(top_n=n)
     stt = backtest.stats_table(monthly, ["BUY", "SELL", "S&P 500"])
-    ui.takeaway(
-        f"<b>Backtest of this exact rule</b> (top {n} per side, re-formed every 1 July since 2015): longs compounded at "
-        f"<b>{ui.pct(stt.loc['CAGR', 'BUY'])}</b> a year vs <b>{ui.pct(stt.loc['CAGR', 'S&P 500'])}</b> for the "
-        f"S&P 500; the shorted stocks compounded at {ui.pct(stt.loc['CAGR', 'SELL'])} "
-        f"({'a gain for the short side' if stt.loc['CAGR', 'SELL'] < stt.loc['CAGR', 'S&P 500'] else 'they beat the market — shorts lost money'}).")
+    with c2:
+        ui.takeaway(f"Backtest of the top {n} since 2015: BUY <b>{ui.pct(stt.loc['CAGR', 'BUY'])}</b>/yr · "
+                    f"SELL <b>{ui.pct(stt.loc['CAGR', 'SELL'])}</b>/yr · S&P 500 {ui.pct(stt.loc['CAGR', 'S&P 500'])}/yr")
 
-    with st.expander("Median profile of each basket vs all firms", expanded=True):
+    with st.expander("Compare the BUY and SELL baskets with all firms"):
         st.dataframe(_basket_profile(cur, buys, prof), hide_index=True, width="stretch")
 
     t1, t2, t3 = st.tabs([f"▲ Top {len(buys)} BUY ideas", f"▼ Top {len(prof)} SELL ideas (profitable)",
@@ -86,8 +78,6 @@ def render():
         for i, (_, r) in enumerate(prof.iterrows(), 1):
             _card(r, med, "SELL", i)
     with t3:
-        ui.warn("Loss-making firms priced on hope. They can jump sharply on news, so they suit only small positions.")
+        ui.warn("Loss-making firms priced on hope: very volatile, so small positions only.")
         for i, (_, r) in enumerate(spec.iterrows(), 1):
             _card(r, med, "SELL", i)
-    st.caption("Ranking: longs by the average of cheapness and quality percentiles; shorts by number of red flags, "
-               "then by how expensive they are. Screening output from public financial statements, not investment advice.")
