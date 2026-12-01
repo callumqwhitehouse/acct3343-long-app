@@ -8,7 +8,7 @@ def render():
     m = data.meta()
     ui.page_header("📚 Methodology",
                    "Every formula the app uses, mapped to the course chapter it comes from, plus a plain-language "
-                   "glossary, the data sources and where the analysis can go wrong.")
+                   "glossary, the data sources and where the analysis can go wrong.", charts_hint=False)
 
     st.markdown("#### The process")
     st.markdown(

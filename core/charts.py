@@ -134,6 +134,12 @@ def base(fig, height=380, title=None, subtitle=None, legend=True, yfmt=None, xfm
     return fig
 
 
+def bound_time_axis(fig, start, end, pad_months=20):
+    """Keep scroll-zoom and drag inside the data's dates (plus room for end-of-line labels)."""
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    fig.update_xaxes(minallowed=start - pd.DateOffset(months=1), maxallowed=end + pd.DateOffset(months=pad_months))
+    return fig
+
 def money(x):
     if pd.isna(x):
         return "n/a"
@@ -273,6 +279,7 @@ def growth_chart(monthly, cols, start_value=10000, log=True, title="Growth of $1
     fig.update_layout(hovermode="x unified", margin=dict(r=80))
     if log:
         fig.update_yaxes(type="log")
+    bound_time_axis(fig, w.index[0], w.index[-1])
     return fig
 
 
@@ -285,6 +292,7 @@ def drawdown_chart(dd):
     base(fig, height=320, title="Drawdowns: how far below its previous peak",
          subtitle="The worst point is the maximum drawdown (absolute risk, Ch 7)", yfmt=".0%")
     fig.update_layout(hovermode="x unified")
+    bound_time_axis(fig, dd.index[0], dd.index[-1], pad_months=2)
     return fig
 
 
@@ -428,6 +436,7 @@ def trend_lines(h, cols, title, subtitle, fmt="$", height=320):
     base(fig, height=height, title=title, subtitle=subtitle, yfmt="$.3s" if fmt == "$" else ".0%")
     fig.update_layout(hovermode="x unified")
     fig.add_hline(y=0, line=dict(color=C.AXIS, width=1))
+    bound_time_axis(fig, h["fye"].min(), h["fye"].max(), pad_months=6)
     return fig
 
 
@@ -455,6 +464,7 @@ def stock_vs_market(px, bench, signals=None, title="Growth of $100: stock vs S&P
          subtitle="Total return incl. dividends · markers (▲ BUY ▼ SELL ◆ AVOID ● HOLD) = what the screen said each 1 July",
          yfmt="$,.0f")
     fig.update_layout(hovermode="x unified")
+    bound_time_axis(fig, s.index[0], s.index[-1], pad_months=2)
     return fig
 
 

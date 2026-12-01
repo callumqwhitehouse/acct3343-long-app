@@ -129,12 +129,14 @@ GLOSSARY = {
 }
 
 
-def page_header(title, lede, tip=None):
-    """Consistent page top: title, one-sentence purpose, and what to try first."""
+def page_header(title, lede, tip=None, charts_hint=True):
+    """Consistent page top: title, one-sentence purpose, what to try first, and how charts respond."""
     st.title(title)
     st.markdown(f"<div class='lede'>{lede}</div>", unsafe_allow_html=True)
     if tip:
         st.markdown(f"<div class='page-tip'>👉 <b>Try this:</b> {tip}</div>", unsafe_allow_html=True)
+    if charts_hint:
+        st.caption(CHART_HINT)
 
 
 def screen_line(s):
@@ -153,13 +155,19 @@ def signal_legend():
 
 PLOTLY_CONFIG = {
     "displaylogo": False,
+    # Scroll wheel zooms where the mouse is; click-and-drag moves the view; double-click resets.
+    "scrollZoom": True,
+    "doubleClick": "reset",
     "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d", "toggleSpikelines", "zoomIn2d", "zoomOut2d"],
     "toImageButtonOptions": {"format": "png", "scale": 2},
 }
 
+CHART_HINT = "🖱️ Charts: scroll to zoom · click and drag to move · double-click to reset"
+
 
 def chart(fig, table=None, note=None, key=None, **_):
     """Render a chart with a standard toolbar and an optional 'Show the numbers' table underneath."""
+    fig.update_layout(dragmode="pan")
     st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG, key=key)
     if table is not None and len(table):
         with st.expander("📋 Show the numbers" + (f": {note}" if note else "")):
