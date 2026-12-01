@@ -1,24 +1,14 @@
-# Light and dark themes: each viewer gets the one matching their device /
-# browser setting. Charts and custom styling follow the same choice.
-[theme.light]
+# One dark design for everyone ("Deep Ocean"); core/skins.py adds the background, fonts and cards.
+[theme]
+base = "dark"
+primaryColor = "#2ec5ff"
+backgroundColor = "#050b16"
+secondaryBackgroundColor = "#0b1626"
+textColor = "#eef5fd"
+borderColor = "#1d2b40"
 font = "sans serif"
 showWidgetBorder = true
 baseRadius = "0.6rem"
-primaryColor = "#2a78d6"
-backgroundColor = "#fcfcfb"
-secondaryBackgroundColor = "#f3f2ee"
-textColor = "#0b0b0b"
-borderColor = "#e1e0d9"
-
-[theme.dark]
-font = "sans serif"
-showWidgetBorder = true
-baseRadius = "0.6rem"
-primaryColor = "#3987e5"
-backgroundColor = "#121211"
-secondaryBackgroundColor = "#1f1f1d"
-textColor = "#f0efec"
-borderColor = "#2f2f2c"
 
 [server]
 headless = true

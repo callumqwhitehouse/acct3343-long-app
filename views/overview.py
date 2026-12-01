@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from core import charts, data, engine, ui, backtest
+from core import charts, data, engine, skins, ui, backtest
 from views import common
 
 G = ui.GLOSSARY
@@ -17,9 +17,9 @@ def _start_here():
         ("lab", "🧪", "Build your own rule", "Pick the signals you trust and test them yourself."),
     ]
     cols = st.columns(4)
-    for col, (pg, ic, title, text) in zip(cols, cards):
+    for i, (col, (pg, ic, title, text)) in enumerate(zip(cols, cards), 1):
         with col.container(border=True):
-            st.markdown(f"**{ic} {title}**")
+            st.markdown(f"<span class='qv-tint qv-tint-{i}'></span>**{ic} {title}**", unsafe_allow_html=True)
             st.caption(text)
             st.page_link(common.page(pg), label="Open →")
 
@@ -30,15 +30,10 @@ def render():
     m = data.meta()
     monthly, yearly = common.bt()
 
-    st.markdown(f"<div class='byline'>{ui.AUTHOR} · {ui.COURSE}</div>", unsafe_allow_html=True)
-    ui.page_header(
-        "Quantitative Value Lab",
-        f"Finds stocks that look <b>overvalued (SELL)</b> or <b>cheap and high-quality (BUY)</b> among "
-        f"{m['n_firms']:,} U.S. companies using the ACCT 3343 financial-statement tests, then checks whether "
-        f"<b>the same rules would have worked every year since 2015</b>. Data: SEC 10-K filings "
-        f"(fiscal years to {m['fye_max']:%b %Y}) and prices to {m['asof']:%d %b %Y}.",
-        tip="change a setting in the sidebar on the left. Every number, chart and backtest on every page updates.",
-        charts_hint=False)
+    stt0 = backtest.stats_table(monthly, ["BUY", "S&P 500", "Universe (equal-weight)"])
+    skins.hero(m, cur, monthly, yearly, stt0)
+    st.markdown("<div class='page-tip'>👉 <b>Try this:</b> change a setting in the sidebar on the left. Every "
+                "number, chart and backtest on every page updates.</div>", unsafe_allow_html=True)
     _start_here()
     ui.screen_line(s)
 

@@ -7,16 +7,18 @@ import streamlit as st
 st.set_page_config(page_title="Quantitative Value Lab · ACCT 3343", page_icon="📊", layout="wide",
                    initial_sidebar_state="expanded")
 
-from core import charts, data, ui  # noqa: E402
+from core import charts, data, skins, ui  # noqa: E402
 from views import overview, ideas, screener, company, backtest_page, lab, method  # noqa: E402
 
 feats = data.features()
 sectors = sorted(feats["sector"].dropna().unique())
 st.session_state["settings"] = ui.sidebar(sectors)
-_theme = ui.theme_kind()
+# One design for everyone: the "Deep Ocean" dark skin (see core/skins.py)
+_skin = skins.active()
 _cvd, _large = st.session_state.get("ui_cvd", False), st.session_state.get("ui_large", False)
-charts.use_theme(_theme, cvd=_cvd, large=_large)
-ui.style(_theme, cvd=_cvd, large=_large)
+charts.use_theme("dark", cvd=_cvd, large=_large, skin=_skin)
+ui.style("dark", cvd=_cvd, large=_large)
+skins.inject(_skin, cvd=_cvd)
 
 pages = [
     st.Page(overview.render, title="Dashboard", icon="📊", default=True),

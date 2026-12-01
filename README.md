@@ -16,10 +16,11 @@ backtests the same rules every 1 July from 2015 to 2026.
 | 🧪 Strategy lab | Build a weighted rule from accounting and value signals and test it, with an in-sample / out-of-sample split |
 | 📚 Methodology | Every formula by screening step, data sources, point-in-time rules, limitations |
 
-## Light and dark mode
+## Design
 
-The app has matching light and dark themes and follows each viewer's device or browser setting.
-Charts switch palettes too (`core/charts.py`, `LIGHT` / `DARK`).
+One dark "Deep Ocean" design for everyone (navy gradient, electric-blue accents, slow-moving light
+waves, Manrope + IBM Plex Mono), defined in `core/skins.py` with the matching theme in
+`.streamlit/config.toml`. Colorblind-friendly colours and larger text are available in the sidebar.
 
 ## Run locally
 

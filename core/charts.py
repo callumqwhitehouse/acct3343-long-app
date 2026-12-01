@@ -73,9 +73,12 @@ CVD = {
 _local = threading.local()
 
 
-def use_theme(kind, cvd=False, large=False):
-    """Select this viewer's palette: light/dark, colorblind-friendly, larger text."""
+def use_theme(kind, cvd=False, large=False, skin=None):
+    """Select this viewer's palette: light/dark, optional visual skin, colorblind-friendly, larger text."""
     pal = dict(DARK if kind == "dark" else LIGHT)
+    if skin:
+        from core import skins
+        pal.update(skins.CHART[skin])
     if cvd:
         pal.update(CVD["dark" if kind == "dark" else "light"])
     pal["SCALE"] = 1.18 if large else 1.0
@@ -113,10 +116,10 @@ def base(fig, height=380, title=None, subtitle=None, legend=True, yfmt=None, xfm
                  x=0, xanchor="left", xref="paper", yref="container", y=1, yanchor="top", pad=dict(t=14),
                  font=dict(size=15 * k, color=C.INK))
     fig.update_layout(
-        title=t, height=int(height * (1 + (k - 1) * 0.6)), font=dict(family=FONT, size=12.5 * k, color=C.INK2),
+        title=t, height=int(height * (1 + (k - 1) * 0.6)), font=dict(family=C.FONT or FONT, size=12.5 * k, color=C.INK2),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         margin=dict(l=8, r=16, t=int((64 if title else 16) * k), b=8),
-        hoverlabel=dict(bgcolor=C.HOVER_BG, bordercolor=C.AXIS, font=dict(family=FONT, color=C.INK, size=13 * k)),
+        hoverlabel=dict(bgcolor=C.HOVER_BG, bordercolor=C.AXIS, font=dict(family=C.FONT or FONT, color=C.INK, size=13 * k)),
         legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, xanchor="left", bgcolor="rgba(0,0,0,0)",
                     font=dict(size=12 * k, color=C.INK2), title=None) if legend else None,
         showlegend=legend,

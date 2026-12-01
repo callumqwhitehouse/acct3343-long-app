@@ -47,8 +47,9 @@ def render():
     k = st.columns(5)
     uni = backtest.stats(mm["Universe (equal-weight)"], mm["rf"], mm["S&P 500"])["CAGR"]
     k[0].metric("BUY CAGR", help=ui.GLOSSARY["CAGR"], value=ui.pct(stt.loc["CAGR", "BUY"]),
-                delta=f"{(stt.loc['CAGR', 'BUY'] - uni) * 100:+.1f} pts vs equal-weight universe", border=True)
-    k[1].metric("S&P 500 · universe CAGR", f"{ui.pct(stt.loc['CAGR', 'S&P 500'])} · {ui.pct(uni)}", border=True,
+                delta=f"{(stt.loc['CAGR', 'BUY'] - uni) * 100:+.1f} pts vs all firms", border=True)
+    k[1].metric("S&P 500 CAGR", ui.pct(stt.loc['CAGR', 'S&P 500']), delta=f"all firms: {ui.pct(uni)}",
+                delta_color="off", border=True,
                 help="Cap-weighted S&P 500 total return · every screened firm, equal-weighted")
     k[2].metric("BUY Sharpe", help=ui.GLOSSARY["Sharpe"], value=ui.num(stt.loc["Sharpe", "BUY"]),
                 delta=f"{stt.loc['Sharpe', 'BUY'] - stt.loc['Sharpe', 'S&P 500']:+.2f} vs S&P", border=True)

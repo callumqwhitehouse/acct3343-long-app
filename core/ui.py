@@ -342,7 +342,7 @@ def sidebar(all_sectors):
                       help="BUY becomes blue and SELL orange instead of green and red. Shapes (▲ BUY, ▼ SELL, "
                            "◆ AVOID) are always used as well, so color is never the only cue.")
             st.toggle("Larger text", key="ui_large")
-            st.caption("Light or dark mode follows your device setting. Every chart has a "
+            st.caption("Every chart has a "
                        "“Show the numbers” table underneath for screen readers and exact values.")
 
     for k in list(ss["cfg"]):
