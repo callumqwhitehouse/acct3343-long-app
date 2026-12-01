@@ -7,18 +7,18 @@ from core import data, ui
 def render():
     m = data.meta()
     ui.page_header("📚 Methodology",
-                   "Every formula the app uses, mapped to the course chapter it comes from, plus a plain-language "
+                   "Every formula the app uses, grouped by screening step, plus a plain-language "
                    "glossary, the data sources and where the analysis can go wrong.", charts_hint=False)
 
     st.markdown("#### The process")
     st.markdown(
         "<div class='clock'>"
-        "<div class='step'><b>Step 1 · CH 3</b>Avoid manipulators<br><span class='small'>COMBOACCRUAL, M-score, C-score</span></div>"
-        "<div class='arrow'>→</div><div class='step'><b>Step 2 · CH 4</b>Avoid distress<br><span class='small'>PFD, Altman Z, Ohlson O</span></div>"
-        "<div class='arrow'>→</div><div class='step'><b>Step 3 · CH 7–8</b>Find the cheapest<br><span class='small'>EBIT/TEV, normalized, composite</span></div>"
-        "<div class='arrow'>→</div><div class='step'><b>Step 4 · CH 5–6</b>Keep high quality<br><span class='small'>Franchise power, F_SCORE</span></div>"
-        "<div class='arrow'>→</div><div class='step'><b>Step 5 · CH 8</b>Check signals<br><span class='small'>Buybacks, insiders, 13D, short interest</span></div>"
-        "<div class='arrow'>→</div><div class='step'><b>CH 10</b>Backtest<br><span class='small'>Point-in-time, 1 July</span></div>"
+        "<div class='step'><b>Step 1</b>Avoid manipulators<br><span class='small'>COMBOACCRUAL, M-score, C-score</span></div>"
+        "<div class='arrow'>→</div><div class='step'><b>Step 2</b>Avoid distress<br><span class='small'>PFD, Altman Z, Ohlson O</span></div>"
+        "<div class='arrow'>→</div><div class='step'><b>Step 3</b>Find the cheapest<br><span class='small'>EBIT/TEV, normalized, composite</span></div>"
+        "<div class='arrow'>→</div><div class='step'><b>Step 4</b>Keep high quality<br><span class='small'>Franchise power, F_SCORE</span></div>"
+        "<div class='arrow'>→</div><div class='step'><b>Step 5</b>Check signals<br><span class='small'>Buybacks, insiders, 13D, short interest</span></div>"
+        "<div class='arrow'>→</div><div class='step'><b>Then</b>Backtest<br><span class='small'>Point-in-time, 1 July</span></div>"
         "</div>", unsafe_allow_html=True)
 
     t = st.tabs(["Glossary", "Manipulation", "Distress", "Value", "Quality", "Signals", "SELL rule", "Backtest", "Data & limits"])
@@ -57,19 +57,19 @@ def render():
         st.markdown("X = 1 if liabilities exceed assets; Y = 1 if net loss in both of the last two years; "
                     "probability = e^O / (1 + e^O).")
     with t[2]:
-        st.markdown("**Price ratios as yields** (Ch 7) — flip the multiple so that higher = cheaper:")
+        st.markdown("**Price ratios as yields** — flip the multiple so that higher = cheaper:")
         st.latex(r"\text{Earnings yield} = \frac{\text{Net income}}{\text{Market cap}} \qquad \frac{EBIT}{TEV} \qquad \frac{FCF}{TEV} \qquad \frac{GP}{TEV} \qquad \frac{\text{Book equity}}{\text{Market cap}}")
         st.latex(r"TEV = \text{Market cap} + \text{Debt (LT + current)} + \text{Lease obligations} + \text{Preferred} + \text{Minority} - \text{Cash}")
         st.latex(r"FCF = \text{CFO} - \text{CapEx} \qquad GP = \text{Revenue} - \text{COGS}")
-        st.markdown("**Normalized** (Ch 8): the numerator is the average of up to 8 years of EBIT (or earnings), so one "
-                    "unusually good or bad year does not decide the ranking.\n\n**Composite** (Ch 8): rank each chosen "
+        st.markdown("**Normalized**: the numerator is the average of up to 8 years of EBIT (or earnings), so one "
+                    "unusually good or bad year does not decide the ranking.\n\n**Composite**: rank each chosen "
                     "ratio → average the ranks → re-rank.")
     with t[3]:
-        st.markdown("**Franchise power** (Ch 5) — average percentile of:")
+        st.markdown("**Franchise power** — average percentile of:")
         st.latex(r"\text{8-yr geometric ROA} = \Big(\prod_{i}(1+ROA_i)\Big)^{1/n} - 1 \qquad \text{8-yr geometric ROC},\ ROC = \frac{EBIT}{NWC + \text{Net PP\&E}}")
         st.latex(r"\frac{\sum_{8\,yrs} FCF}{TA} \qquad MM = \max\big(\text{pct(margin growth)},\ \text{pct(margin stability)}\big),\ \ MS = \frac{\overline{GM}}{\sigma_{GM}}")
         st.markdown("Where fewer than 8 years exist (XBRL starts around 2009–2011), the available years (minimum 3) are used.")
-        st.markdown("**F_SCORE** (Ch 6), 9 binary tests: ROA > 0; CFO > 0; ΔROA > 0; CFO > net income; long-term "
+        st.markdown("**F_SCORE**, 9 binary tests: ROA > 0; CFO > 0; ΔROA > 0; CFO > net income; long-term "
                     "leverage fell; current ratio rose; no net share issuance; gross margin rose; asset turnover rose. "
                     "If one or two tests cannot be computed the score is rescaled to 9.")
         st.markdown("**Quality** = average of the franchise-power and F_SCORE percentiles, re-ranked. **GP/A** "
@@ -77,7 +77,7 @@ def render():
                     "on the deep-dive page.")
     with t[4]:
         st.markdown(
-            "| Signal (Ch 8) | Indicator | Source | How it is used |\n|---|---|---|---|\n"
+            "| Signal | Indicator | Source | How it is used |\n|---|---|---|---|\n"
             "| Share actions | YoY change in diluted shares; buybacks − issuance as % of market cap | 10-K cash-flow statement | Optional BUY filter + dilution red flag — also in the backtest |\n"
             "| Insider trades | Net shares bought by insiders, last 6 months | Yahoo Finance (Form 4) | Optional BUY filter — today only |\n"
             "| Activism | Schedule 13D filed about the company in the past year | SEC EDGAR | Noted in theses as a possible catalyst |\n"

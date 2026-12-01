@@ -1,4 +1,4 @@
-"""Backtest (Ch 10): form portfolios every 1 July from information already filed,
+"""Backtest: form portfolios every 1 July from information already filed,
 hold for 12 months, measure returns against the S&P 500 total-return index.
 
 Portfolios are equal-weighted at formation and then buy-and-hold for the year
@@ -77,7 +77,7 @@ def run(scored, rets, bench, top_n=0):
 
 
 def stats(r, rf, mkt):
-    """Course performance measures (Ch 7): CAGR, Sharpe, Sortino, CAPM alpha/beta, drawdowns."""
+    """Performance measures: CAGR, Sharpe, Sortino, CAPM alpha/beta, drawdowns."""
     r = pd.Series(r).astype(float)
     n = len(r)
     if n < 3:

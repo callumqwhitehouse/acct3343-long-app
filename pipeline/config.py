@@ -13,7 +13,7 @@ for p in (RAW, CACHE, OUT):
 # the SEC_USER_AGENT environment variable if you want your own contact.
 SEC_UA = os.environ.get("SEC_USER_AGENT", "ACCT3343 Student Screener admin@example.com")
 
-# Course rule (Ch 10): form portfolios on 1 July, hold 12 months.
+# Rule: form portfolios on 1 July, hold 12 months.
 FIRST_FORMATION_YEAR = 2015
 LAST_FORMATION_YEAR = 2026          # 2026 formation is a partial (year-to-date) holding period
 PRICE_START = "2013-06-01"

@@ -276,30 +276,30 @@ def features_for_date(D, label, fund, shares, splits_f, px, bm, act, profiles, i
     tev = c["mcap"] + c["total_debt"] + c["lease_liab_0"] + c["preferred_0"] + c["minority_0"] - c["cash"].fillna(0)
     tev = tev.where(tev > 0)
     out["tev"] = tev
-    # ---- Ch 7 price ratios (yields: higher = cheaper)
+    # ---- price ratios (yields: higher = cheaper)
     out["earnings_yield"] = sdiv(c["net_income"], c["mcap"])
     out["ebit_tev"] = sdiv(c["ebit"], tev)
     out["fcf_tev"] = sdiv(c["fcf"], tev)
     out["gp_tev"] = sdiv(c["gross_profit"], tev)
     out["book_to_market"] = sdiv(c["equity"], c["mcap"])
     out["sales_tev"] = sdiv(c["revenue"], tev)
-    # ---- Ch 8 normalized
+    # ---- normalized
     out["norm_ebit_tev"] = sdiv(c["ebit_avg8"], tev)
     out["norm_earnings_yield"] = sdiv(c["ni_avg8"], c["mcap"])
-    # ---- Ch 8 signals: share actions
+    # ---- signals: share actions
     out["dividend_yield"] = sdiv(c["dividends_0"], c["mcap"])
     out["buyback_yield"] = sdiv(c["buybacks_0"] - c["issuance_0"], c["mcap"])
     out["shareholder_yield"] = out["dividend_yield"] + out["buyback_yield"]
     out["share_change"] = sdiv(c["diluted_shares"], p["diluted_shares"]) - 1
 
-    # ---- Ch 3: earnings manipulation / accruals
+    # ---- earnings manipulation / accruals
     out["sta"] = sdiv(c["net_income"] - c["cfo"], c["total_assets"])
     oa = c["total_assets"] - c["cash"].fillna(0) - c["st_investments_0"]
     ol = c["total_assets"] - c["st_debt_0"] - c["lt_debt_0"] - c["minority_0"] - c["preferred_0"] - c["equity"]
     out["snoa"] = sdiv(oa - ol, c["total_assets"])
     out = out.join(beneish(c, p)).join(montier(c, p))
 
-    # ---- Ch 4: financial distress
+    # ---- financial distress
     wc = c["current_assets"] - c["current_liabilities"]
     tl = c["total_liabilities"]
     out["altman_z"] = (1.2 * sdiv(wc, c["total_assets"]) + 1.4 * sdiv(c["retained_earnings"], c["total_assets"])
@@ -344,7 +344,7 @@ def features_for_date(D, label, fund, shares, splits_f, px, bm, act, profiles, i
     out["o_score"] = o
     out["o_prob"] = 1 / (1 + np.exp(-o))
 
-    # ---- Ch 5: quality / franchise power
+    # ---- quality / franchise power
     out["roa"] = c["roa_y"]; out["cfoa"] = sdiv(c["cfo"], p["total_assets"].fillna(c["total_assets"]))
     out["gpa"] = sdiv(c["gross_profit"], c["total_assets"])
     out["gross_margin"] = c["gm_y"]
@@ -363,10 +363,10 @@ def features_for_date(D, label, fund, shares, splits_f, px, bm, act, profiles, i
     out["dp_turnover"] = sdiv(c["revenue"], (c["total_assets"] + p["total_assets"].fillna(c["total_assets"])) / 2)
     out["dp_leverage"] = sdiv((c["total_assets"] + p["total_assets"].fillna(c["total_assets"])) / 2,
                               avg_eq.where(avg_eq > 0))
-    # ---- Ch 6: financial strength
+    # ---- financial strength
     out = out.join(fscore(c, p))
 
-    # ---- Ch 8: activism (Schedule 13D in the prior 12 months, filed before D)
+    # ---- activism (Schedule 13D in the prior 12 months, filed before D)
     a = act[(act["date"] <= D) & (act["date"] > D - pd.Timedelta(days=365))]
     out["activist_13d"] = a.groupby("cik").size().reindex(out.index).fillna(0)
 

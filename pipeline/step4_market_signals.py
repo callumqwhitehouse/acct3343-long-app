@@ -1,4 +1,4 @@
-"""Step 4: today's market signals from Yahoo Finance (Ch 8 'searching for signals').
+"""Step 4: today's market signals from Yahoo Finance.
 
 Short interest and insider net buying are only published as current snapshots,
 so they are used in today's screen but not in the historical backtest.

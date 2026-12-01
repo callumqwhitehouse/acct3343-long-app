@@ -1,4 +1,4 @@
-"""Strategy lab: build your own reproducible rule (Ch 10 class challenge) and backtest it."""
+"""Strategy lab: build your own reproducible rule and backtest it."""
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -8,22 +8,22 @@ from views import common
 
 SIGNALS = {
     # key: (label, group, default weight)  weight > 0 = prefer high values, < 0 = prefer low values
-    "gpa": ("Gross profits / assets", "Class 9 workbook", 1),
-    "sta": ("STA: earnings vs cash flow", "Class 9 workbook", 0),
-    "roa": ("ROA on opening assets", "Class 9 workbook", 0),
-    "cfoa": ("CFO on opening assets", "Class 9 workbook", 0),
-    "gross_margin": ("Gross margin", "Class 9 workbook", 0),
-    "liab_assets": ("Liabilities / assets", "Class 9 workbook", 0),
-    "asset_growth": ("Asset growth", "Class 9 workbook", 0),
-    "ebit_tev": ("EBIT / TEV", "Value (Ch 7–8)", 1),
-    "book_to_market": ("Book-to-market", "Value (Ch 7–8)", 0),
-    "fcf_tev": ("FCF / TEV", "Value (Ch 7–8)", 0),
-    "norm_ebit_tev": ("Normalized EBIT / TEV", "Value (Ch 7–8)", 0),
+    "gpa": ("Gross profits / assets", "Accounting signals", 1),
+    "sta": ("STA: earnings vs cash flow", "Accounting signals", 0),
+    "roa": ("ROA on opening assets", "Accounting signals", 0),
+    "cfoa": ("CFO on opening assets", "Accounting signals", 0),
+    "gross_margin": ("Gross margin", "Accounting signals", 0),
+    "liab_assets": ("Liabilities / assets", "Accounting signals", 0),
+    "asset_growth": ("Asset growth", "Accounting signals", 0),
+    "ebit_tev": ("EBIT / TEV", "Value", 1),
+    "book_to_market": ("Book-to-market", "Value", 0),
+    "fcf_tev": ("FCF / TEV", "Value", 0),
+    "norm_ebit_tev": ("Normalized EBIT / TEV", "Value", 0),
     "f_score": ("F_SCORE", "Quality & safety", 1),
     "altman_z": ("Altman Z", "Quality & safety", 0),
     "m_score": ("Beneish M-score", "Quality & safety", 0),
-    "shareholder_yield": ("Shareholder yield", "Signals (Ch 8)", 0),
-    "ret_12m": ("Past 12-month return (momentum)", "Signals (Ch 8)", 0),
+    "shareholder_yield": ("Shareholder yield", "Market signals", 0),
+    "ret_12m": ("Past 12-month return (momentum)", "Market signals", 0),
 }
 
 
@@ -66,7 +66,7 @@ def run_rule(settings_key, weights, n):
 def render():
     s = common.settings()
     ui.page_header("🧪 Strategy lab: build your own rule",
-                   "The Class 9 challenge, automated. Choose which accounting signals matter and how much; the lab "
+                   "Choose which accounting signals matter and how much; the lab "
                    "ranks every firm on each 1 July, buys the top names and tests them against the market.",
                    tip="drag a weight to +2 or −2 and see whether your rule still works in the later, out-of-sample years.")
     ui.takeaway("Make a rule another investor could reproduce: <i>“We buy the cheapest firms on EBIT/TEV that also "
@@ -133,7 +133,7 @@ def render():
                 held = rows[1]["Difference"] > 0
                 ui.takeaway(("The edge <b>held up</b> out of sample." if held else
                              "The edge <b>did not hold</b> out of sample — a classic sign of over-fitting.") +
-                            " Ch 10: a simple rule with an economic reason to work is more likely to repeat.")
+                            " A simple rule with an economic reason to work is more likely to repeat.")
 
     a, b = st.columns(2)
     with a:

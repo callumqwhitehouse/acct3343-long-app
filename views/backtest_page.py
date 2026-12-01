@@ -68,7 +68,7 @@ def render():
         f"({ui.pct(uni)} a year), its like-for-like benchmark. The SELL basket returned {ui.pct(stt.loc['CAGR', 'SELL'])} a year, "
         f"{'so shorting it added value' if stt.loc['CAGR', 'SELL'] < stt.loc['CAGR', 'S&P 500'] else 'so shorting it would have hurt'}.")
 
-    st.markdown("#### Performance scorecard (Ch 7 measures)")
+    st.markdown("#### Performance scorecard")
     show = common.fmt_table(stt, cols)
     show.index.name = "Measure"
     st.dataframe(show, width="stretch", height=460)
@@ -99,7 +99,7 @@ def render():
         shorts = (yy["SELL"] < yy["S&P 500"]).sum()
         ui.takeaway(f"BUY beat the S&P 500 in <b>{beat} of {len(yy)}</b> holding years; the SELL basket lagged the "
                     f"index (a winning short) in <b>{shorts} of {len(yy)}</b>. Consistency across years matters more "
-                    f"than one big year (Ch 10: 'would it work again?').")
+                    f"than one big year: would it work again?")
     with t2:
         _dd = backtest.drawdowns(mm, ["BUY", "SELL", "S&P 500"])
         ui.chart(charts.drawdown_chart(_dd), table=_dd.min().rename("Worst drawdown").round(3).reset_index()
@@ -149,8 +149,8 @@ def render():
             ui.chart(charts.horse_race(hr), width="stretch")
             win = hr.sort_values("Value (top decile)").iloc[-1]
             ui.takeaway(f"In this universe and period the winning ratio was <b>{win['Ratio']}</b> "
-                        f"({ui.pct(win['Value (top decile)'])} a year for the cheapest decile). In Quantitative Value "
-                        f"(Ch 7) EBIT/TEV won the 1964–2011 race.")
+                        f"({ui.pct(win['Value (top decile)'])} a year for the cheapest decile). In the Quantitative Value "
+                        f"study of 1964–2011, EBIT/TEV won the race.")
             st.dataframe(hr.sort_values("Spread", ascending=False), hide_index=True, width="stretch",
                          column_config={c_: st.column_config.NumberColumn(format="percent")
                                         for c_ in ["Value (top decile)", "Glamour (bottom decile)", "Spread"]})
@@ -173,5 +173,5 @@ def render():
     ui.warn("<b>Read with care.</b> (1) <i>Survivorship bias:</i> the firm list comes from companies listed today, so "
             "firms that went bankrupt or were acquired before 2026 are missing — this flatters cheap and distressed "
             "stocks most. (2) Short interest and insider data exist only for today, so those filters are not applied "
-            "historically. (3) 11 years is a short sample and value has had decade-long droughts; Ch 10's 'Bangladeshi "
-            "butter' warns that a great historical fit can be coincidence. (4) No trading costs or short-borrow fees.")
+            "historically. (3) 11 years is a short sample and value has had decade-long droughts, and a great "
+            "historical fit can be pure coincidence. (4) No trading costs or short-borrow fees.")

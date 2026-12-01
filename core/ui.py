@@ -114,8 +114,8 @@ GLOSSARY = {
     "Beta": "How much the portfolio moves when the market moves 1%.",
     "Max drawdown": "The largest fall from a previous peak: the worst loss an investor would have sat through.",
     "EBIT/TEV": "Operating profit divided by total enterprise value (market cap + debt − cash). Higher = cheaper. "
-                "Won the Chapter 7 horse race.",
-    "F_SCORE": "Piotroski's 9-point checklist of improving profitability, liquidity and efficiency (Ch 6). "
+                "Historically the strongest single value ratio in the price-ratio horse race.",
+    "F_SCORE": "Piotroski's 9-point checklist of improving profitability, liquidity and efficiency. "
                "7–9 strong, 0–3 weak.",
     "Altman Z": "Bankruptcy-risk score from five ratios. Below 1.81 = distress zone, above 2.99 = safe.",
     "M-score": "Beneish's earnings-manipulation score. Above −1.78 = more likely to be manipulating earnings.",
@@ -236,7 +236,7 @@ def _apply(s, all_sectors):
 SIMPLE_HELP = {
     "min_mcap_b": "Smaller firms are harder to trade; the course drops the smallest firms.",
     "cheap_cut": "How deep into the cheapest firms the BUY screen looks.",
-    "min_fscore": "F_SCORE counts 9 signs of improving financial health (Ch 6). Higher = stricter.",
+    "min_fscore": "F_SCORE counts 9 signs of improving financial health. Higher = stricter.",
     "min_red_flags": "How many accounting or risk warnings an expensive firm needs before it is a SELL.",
 }
 
@@ -263,7 +263,7 @@ def sidebar(all_sectors):
         st.selectbox("Start from a preset", list(engine.PRESETS), key="w_preset", on_change=on_preset,
                      help="A preset sets every control. Then fine-tune anything.")
         advanced = st.toggle("Show every control (all 5 course steps)", key="ui_advanced",
-                             help="Off: the four settings that matter most. On: every test from Chapters 3 to 10.")
+                             help="Off: the four settings that matter most. On: every test in the screen.")
 
         if not advanced:
             with st.container(border=True):
@@ -283,7 +283,7 @@ def sidebar(all_sectors):
                                help="Quantitative Value excludes banks, insurers and REITs: their balance sheets "
                                     "break accrual, distress and EBIT/TEV logic.")
 
-            with st.expander("Step 1 · Avoid manipulation · Ch 3", expanded=False):
+            with st.expander("Step 1 · Avoid manipulation", expanded=False):
                 st.slider("Exclude worst % on COMBOACCRUAL (STA + SNOA)", 0, 30, key="w_accrual_cut", format="%d%%",
                           help="Firms whose earnings run furthest ahead of cash flow.")
                 st.toggle("Exclude Beneish M-score above threshold", key="w_use_mscore")
@@ -293,7 +293,7 @@ def sidebar(all_sectors):
                 st.toggle("Exclude high Montier C-score", key="w_use_cscore")
                 st.slider("Exclude C-score at or above", 3, 6, key="w_c_max", disabled=not ss["w_use_cscore"])
 
-            with st.expander("Step 2 · Avoid financial distress · Ch 4", expanded=False):
+            with st.expander("Step 2 · Avoid financial distress", expanded=False):
                 st.slider("Exclude worst % on probability of distress (PFD)", 0, 30, key="w_pfd_cut", format="%d%%")
                 st.toggle("Require Altman Z above floor", key="w_use_altman")
                 st.slider("Altman Z floor", 0.0, 3.0, step=0.05, key="w_z_min", disabled=not ss["w_use_altman"],
@@ -302,13 +302,13 @@ def sidebar(all_sectors):
                 st.slider("Max O-score probability", 5, 95, key="w_o_max", format="%d%%",
                           disabled=not ss["w_use_ohlson"])
 
-            with st.expander("Step 3 · Find cheap stocks · Ch 7–8", expanded=True):
+            with st.expander("Step 3 · Find cheap stocks", expanded=True):
                 opts = list(engine.VALUE_RATIOS) + ["composite"]
                 st.selectbox("Value measure", opts, key="w_value_measure",
                              format_func=lambda k: "Composite (rank → sum → re-rank)" if k == "composite"
                              else engine.VALUE_RATIOS[k],
-                             help="EBIT/TEV won the Chapter 7 horse race. Chapter 8 adds normalized (8-yr) and "
-                                  "composite measures.")
+                             help="EBIT/TEV has historically been the strongest single value ratio. Normalized (8-yr) "
+                                  "and composite measures smooth out one unusual year.")
                 if ss["w_value_measure"] == "composite":
                     st.multiselect("Ratios in the composite", list(engine.VALUE_RATIOS), key="w_composite",
                                    format_func=lambda k: engine.VALUE_RATIOS[k])
@@ -316,13 +316,13 @@ def sidebar(all_sectors):
                 st.slider("SELL side: most expensive % of profitable firms", 5, 40, key="w_expensive_cut",
                           format="%d%%")
 
-            with st.expander("Step 4 · Find high quality · Ch 5–6", expanded=True):
+            with st.expander("Step 4 · Find high quality", expanded=True):
                 st.slider("Keep top % on quality among cheap firms", 10, 100, key="w_quality_keep", format="%d%%",
                           help="Quality = average of franchise power (8-yr ROA, ROC, FCF, margins) and F_SCORE "
                                "percentiles.")
                 st.slider("Minimum F_SCORE (0–9)", 0, 9, key="w_min_fscore")
 
-            with st.expander("Step 5 · Market signals · Ch 8", expanded=False):
+            with st.expander("Step 5 · Market signals", expanded=False):
                 st.toggle("BUY only if share count did not rise (no dilution)", key="w_require_buybacks")
                 st.slider("BUY only if short interest ≤", 2, 50, key="w_max_short_pct", format="%d%%",
                           help="Short % of shares outstanding (Yahoo). Today's screen only; no history exists.")

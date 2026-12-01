@@ -29,27 +29,27 @@ class Settings:
     # universe
     min_mcap_b: float = 1.0
     sectors: tuple = ()
-    # step 1: manipulation (Ch 3)
+    # step 1: manipulation
     accrual_cut: float = 0.05          # exclude worst X% on COMBOACCRUAL
     use_mscore: bool = True
     m_thresh: float = -1.78
     use_cscore: bool = False
     c_max: int = 5
-    # step 2: distress (Ch 4)
+    # step 2: distress
     pfd_cut: float = 0.05              # exclude worst X% on PFD
     use_altman: bool = False
     z_min: float = 1.81
     use_ohlson: bool = False
     o_max: float = 0.50
-    # step 3: value (Ch 7-8)
+    # step 3: value
     value_measure: str = "ebit_tev"    # one ratio key or "composite"
     composite: tuple = ("ebit_tev", "fcf_tev", "gp_tev", "earnings_yield", "book_to_market")
     cheap_cut: float = 0.10            # cheapest X% = value candidates
     expensive_cut: float = 0.10        # most expensive X% = SELL candidates
-    # step 4: quality (Ch 5-6)
+    # step 4: quality
     quality_keep: float = 0.50         # keep top X% quality among cheap, clean firms
     min_fscore: int = 5
-    # step 5: signals (Ch 8)
+    # step 5: signals
     require_buybacks: bool = False
     max_short_pct: float = 0.20        # exclude BUYs with short interest above this (today only)
     require_insider_buying: bool = False
@@ -104,7 +104,7 @@ def score(feats: pd.DataFrame, s: Settings) -> pd.DataFrame:
         df = df[df["sector"].isin(s.sectors)]
     df = df.copy()
 
-    # ---------------- value (Ch 7-8): higher pct = cheaper
+    # ---------------- value: higher pct = cheaper
     for r in VALUE_RATIOS:
         df["p_" + r] = _pr(df, r)
     if s.value_measure == "composite":
@@ -113,15 +113,15 @@ def score(feats: pd.DataFrame, s: Settings) -> pd.DataFrame:
     else:
         df["cheap_pct"] = df["p_" + s.value_measure]
 
-    # ---------------- manipulation (Ch 3): higher = more risk
+    # ---------------- manipulation: higher = more risk
     df["p_sta_risk"] = _pr(df, "sta")
     df["p_snoa_risk"] = _pr(df, "snoa")
     df["accrual_risk"] = _rank_mean(df, ["p_sta_risk", "p_snoa_risk"])
     df["probm_risk"] = _pr(df, "probm")
-    # ---------------- distress (Ch 4)
+    # ---------------- distress
     df["pfd_risk"] = _pr(df, "pfd")
 
-    # ---------------- quality (Ch 5-6): franchise power + financial strength
+    # ---------------- quality: franchise power + financial strength
     for c in ["roa8", "roc8", "fcfa8", "mg8", "ms8", "f_score", "gpa", "roa", "cfoa"]:
         df["p_" + c] = _pr(df, c)
     df["p_mm"] = df[["p_mg8", "p_ms8"]].max(axis=1)
@@ -150,7 +150,7 @@ def score(feats: pd.DataFrame, s: Settings) -> pd.DataFrame:
     df["quality_rank_in_cheap"] = df[["formation"]].assign(q=q_within).groupby("formation")["q"].rank(pct=True)
     df["pass_quality"] = (df["quality_rank_in_cheap"] > 1 - s.quality_keep) & (df["f_score"] >= s.min_fscore)
 
-    # ---------------- signals (Ch 8)
+    # ---------------- signals
     sig_ok = pd.Series(True, index=df.index)
     if s.require_buybacks:
         sig_ok &= ~(df["share_change"] > 0.0)

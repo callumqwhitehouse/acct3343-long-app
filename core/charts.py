@@ -293,7 +293,7 @@ def drawdown_chart(dd):
                                  line=dict(color=C.SERIES.get(c, C.CAT[0]), width=2, dash=DASH.get(c, "solid")),
                                  hovertemplate=c + ": %{y:.1%}<extra></extra>"))
     base(fig, height=320, title="Drawdowns: how far below its previous peak",
-         subtitle="The worst point is the maximum drawdown (absolute risk, Ch 7)", yfmt=".0%")
+         subtitle="The worst point is the maximum drawdown (absolute risk)", yfmt=".0%")
     fig.update_layout(hovermode="x unified")
     bound_time_axis(fig, dd.index[0], dd.index[-1], pad_months=2)
     return fig
@@ -364,7 +364,7 @@ def horse_race(df):
                              textfont=dict(color=C.INK, size=11),
                              marker=dict(color=C.BLUE, size=12, line=dict(color=C.SURFACE, width=2)),
                              hovertemplate="%{y}<br>Value: %{x:.1%} a year<extra></extra>"))
-    base(fig, height=90 + 46 * len(d), title="The price-ratio horse race (Ch 7)",
+    base(fig, height=90 + 46 * len(d), title="The price-ratio horse race",
          subtitle="Annual return of the cheapest vs most expensive 10% on each ratio, equal-weighted",
          xfmt=".0%")
     fig.update_yaxes(gridcolor="rgba(0,0,0,0)", tickfont=dict(color=C.INK))

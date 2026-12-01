@@ -175,7 +175,7 @@ def render():
             st.dataframe(fp, hide_index=True, width="stretch",
                          column_config={"Percentile": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1)})
             st.caption("Franchise power = average percentile of ROA, ROC, FCF/assets and the better of margin growth "
-                       "or stability (Ch 5).")
+                       "or stability.")
         rows = [("ROE", r["roe"], sec["roe"].median(), "{:.1%}"),
                 ("Net margin", r["dp_margin"], sec["dp_margin"].median(), "{:.1%}"),
                 ("Asset turnover", r["dp_turnover"], sec["dp_turnover"].median(), "{:.2f}×"),
@@ -218,12 +218,12 @@ def render():
             with a:
                 ui.chart(charts.trend_lines(hh, [("gm", "Gross margin"), ("om", "Operating margin"),
                                                         ("nm", "Net margin")], "Margins", "Stable or rising margins "
-                                                   "signal franchise power (Ch 5)", fmt="%"), width="stretch")
+                                                   "signal franchise power", fmt="%"), width="stretch")
             with b:
                 hh = hh.assign(shr=h["diluted_shares"])
                 hh["shr_chg"] = hh["shr"].pct_change()
                 ui.chart(charts.trend_lines(hh, [("roa", "Return on assets"), ("shr_chg", "Change in share count")],
-                                                   "ROA and share count", "Falling share count = net buybacks (Ch 8)",
+                                                   "ROA and share count", "Falling share count = net buybacks",
                                                    fmt="%"), width="stretch")
 
     # ---------------- price & signal history
@@ -292,4 +292,4 @@ def render():
             c[1].metric("S&P 500, same dates", ui.pct(spr))
             c[2].metric("Difference", f"{(fr - spr) * 100:+.1f} pts" if np.isfinite(fr) else "n/a")
             ui.takeaway("A backtest is credible only if the rule could have been followed on that date: the decision "
-                        "uses the 10-K already filed, and returns are measured afterwards (Ch 10).")
+                        "uses the 10-K already filed, and returns are measured afterwards.")

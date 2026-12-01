@@ -12,9 +12,9 @@ backtests the same rules every 1 July from 2015 to 2026.
 | ⭐ Top ideas | Best BUY / SELL / speculative-SELL candidates with written, number-backed theses |
 | 🔎 Screener | What each step removes, value traps avoided, full sortable table + CSV, signal comparisons, red flags |
 | 🏢 Company deep dive | Percentile scorecard, sector comparison, Beneish/Montier/accruals, Altman waterfall, PFD, Ohlson, F_SCORE checklist, franchise power, DuPont, 10-K history, price vs S&P with the screen's past verdicts, point-in-time walkthrough |
-| 📈 Backtest | Growth of $10k, CAGR / Sharpe / Sortino / CAPM alpha & beta / drawdowns, year-by-year, monthly heatmap, quintile & decile sorts, the Ch 7 price-ratio horse race, robustness split |
-| 🧪 Strategy lab | Build a weighted rule from the Class 9 workbook signals and test it, with an in-sample / out-of-sample split |
-| 📚 Methodology | Every formula by chapter, data sources, point-in-time rules, limitations |
+| 📈 Backtest | Growth of $10k, CAGR / Sharpe / Sortino / CAPM alpha & beta / drawdowns, year-by-year, monthly heatmap, quintile & decile sorts, the price-ratio horse race, robustness split |
+| 🧪 Strategy lab | Build a weighted rule from accounting and value signals and test it, with an in-sample / out-of-sample split |
+| 📚 Methodology | Every formula by screening step, data sources, point-in-time rules, limitations |
 
 ## Light and dark mode
 
